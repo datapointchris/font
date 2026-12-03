@@ -11,7 +11,7 @@ _FONT_STORAGE_SOURCED=1
 
 _STORAGE_APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Dev mode: use FONT_ENV=development (set via direnv in this repository's .envrc)
+# Dev mode: use FONT_ENV=development (set via direnv by a local, gitignored .envrc)
 _is_dev_mode() {
   [[ "${FONT_ENV:-}" == "development" ]]
 }

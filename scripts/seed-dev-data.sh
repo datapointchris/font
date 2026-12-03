@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Populate .dev-data/history.jsonl with a realistic fixture built from the
 # current managed font names, so dev mode (FONT_ENV=development, set by direnv
-# in this repo) exercises `font rank`, the preview footer, and `font stats`.
+# from a local, gitignored .envrc) exercises `font rank`, the preview footer,
+# and `font stats`.
 #
-# The committed .dev-data is gitignored, so this generator is the durable
+# .dev-data is gitignored, so this generator is the durable
 # artifact — regenerate any time with: scripts/seed-dev-data.sh
 #
 # Records use the current schema: `machine` is a bare lowercased hostname and

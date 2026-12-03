@@ -2,7 +2,7 @@
 
 ## Dev vs Prod Data (CRITICAL)
 
-**direnv sets `FONT_ENV=development` in this repo directory.** This means any `font` command run from here (or by Claude Code whose cwd is this repo) reads/writes `.dev-data/`, NOT the real history at `~/.local/state/font/`.
+**A local `.envrc` sets `FONT_ENV=development` in this repo directory through direnv.** Git ignores `.envrc`, so a fresh clone has none: create it with the line `export FONT_ENV=development`, then run `direnv allow`. With it loaded, any `font` command run from here (or by Claude Code whose cwd is this repo) reads/writes `.dev-data/`, NOT the real history at `~/.local/state/font/`.
 
 - To test against **prod data**: run `FONT_ENV= font <command>` or run from outside this directory
 - To test against **dev data**: just run normally from this directory

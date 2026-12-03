@@ -8,7 +8,7 @@ export FONT_ROOT
 # library is sourced. storage.sh reads FONT_ENV and HOME at *source* time to
 # decide where state lives, so overriding them afterwards moves nothing.
 #
-# FONT_ENV is the one that bites. .envrc sets it to "development" through direnv,
+# FONT_ENV is the one that bites. A local .envrc sets it to "development" through direnv,
 # so a suite inheriting a developer's shell writes into the repo's .dev-data and
 # passes while editing state a later manual run reads back.
 isolate_font_state() {
