@@ -228,12 +228,13 @@ action, then sorted by time.
 `font schedule on` installs the timer, a systemd user timer on Linux and WSL and a launchd agent on
 macOS. `status` shows the font on screen, when the next change is due and the last check.
 
-The font changes at 04:00, 12:00 and 20:00 local time, at the first check in the hour after each
-that finds you at the machine. The timer checks every five minutes. A turn you are away for is
-skipped, so changes missed overnight never all land on your return. One you applied by hand holds
-for twelve hours. At the machine on macOS means input within the last ten minutes. On Linux it
-means logind marks your display session neither idle nor locked. On WSL it means a keystroke in
-one of your WSL terminals within the last ten minutes. The draw is `font random`'s.
+The font changes at fixed local hours, at the first check shortly after each turn that finds you
+at the machine. A turn you are away for is skipped, so changes missed overnight never all land on
+your return. A font you applied by hand holds for a set span before the next turn. At the machine
+on macOS means recent input. On Linux it means logind marks your display session neither idle nor
+locked. On WSL it means a recent keystroke in one of your WSL terminals. The draw is
+`font random`'s. `font schedule --help` prints the turn hours, how long a turn stays open, the
+hold, how often the timer checks and how long without input counts as away.
 
 Every scheduled apply is logged with `"trigger":"schedule"`. So the history shows which fonts you
 switched away from and which stayed on until the timer replaced them. `font rank` counts both for
@@ -250,15 +251,8 @@ A turn starts at a scheduled apply and ends at the next apply of another font on
 It was kept when the schedule made that apply, and switched when you did. Re-applying the same font
 ends nothing, and a turn still running is not counted.
 
-hypridle does not set logind's idle hint by itself. This listener in `hypridle.conf` does:
-
-```text
-listener {
-    timeout = 600
-    on-timeout = busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetIdleHint b true
-    on-resume = busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetIdleHint b false
-}
-```
+hypridle does not set logind's idle hint by itself. `font schedule --help` prints a `listener`
+block for `hypridle.conf` that does, with the idle threshold the schedule uses on macOS and WSL.
 
 On Linux the timer runs in the systemd user manager, which carries only the environment your session
 gave it. A change needs `WAYLAND_DISPLAY` or `DISPLAY`, and under Hyprland its
@@ -273,7 +267,7 @@ systemctl --user import-environment WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SI
 `~/Library/LaunchAgents/com.datapointchris.font-schedule.plist`. Each check records its outcome in
 `schedule.json`: waiting, away, blocked, applied or failed. A check counts as applied only when the
 history holds the row the apply wrote, whatever the apply's exit status. `status` warns when no
-check has run for three check intervals.
+check has run for several check intervals.
 
 A scheduled change redraws open Kitty windows, and open Ghostty windows on Linux. On macOS Ghostty
 shows it after a config reload or in a new window, the same as a font applied by hand.

@@ -87,7 +87,7 @@ _schedule_mtime() {
   stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"
 }
 
-# The local times turns start, as "04:00, 12:00 and 20:00".
+# The local times turns start, as zero-padded HH:00 hours joined in a sentence list.
 _schedule_turn_times() {
   local hour list=""
   for ((hour = FONT_SCHEDULE_FIRST_TURN_HOUR % FONT_SCHEDULE_TURN_HOURS; hour < 24; hour += FONT_SCHEDULE_TURN_HOURS)); do
