@@ -119,9 +119,12 @@ Each size you choose is read as meant for a font whose digits are 0.74em tall, t
 registry's `digit_height` for the font applied. A font with no `digit_height` is drawn at the size
 as chosen.
 
-The terminal size is this machine's own, kept in `terminal-size.json` and never synced, since each
-screen wants its own. `size-up` and `size-down` move it, and every terminal is rewritten with it
-scaled to the font it shows. Until the first move it is the size your terminal already had.
+Digit height does not settle every font, so `size-up` and `size-down` move the size of the font on
+screen and remember it for that font. Every later apply of the font, by hand or by the schedule,
+draws it at that size. Until you size a font on this machine, font draws it at the machine's
+default. `terminal-size.json` holds that default. It starts as the size your terminal already had.
+Each choice is a `size` row in the history, and the row names its machine. It syncs with the rest,
+and only the machine that wrote it reads it.
 
 Waybar's scale is the `-gtk-dpi` font writes beside the family. GTK applies it to `pt` sizes and
 ignores `px` ones, which is why `style.css` states its size in `pt`. dunst's size is the one on your
@@ -184,7 +187,7 @@ sparkline. `info` shows the same page for any curated font. `log` prints every r
 machine and terminal it came from.
 
 `current` reads the terminal it runs in, so it fails anywhere else. `current show` answers from
-anywhere: this machine's latest apply and its chosen size, read from local files with no sync. A
+anywhere: this machine's latest apply and that font's size here, read from local files with no sync. A
 script or a desktop binding asks it with `--json`, whose shape is
 [`schemas/current-show.schema.json`](schemas/current-show.schema.json). Until this machine records
 an apply, the family and its apply time are `null`.
@@ -284,7 +287,7 @@ $XDG_STATE_HOME/font/  # ~/.local/state/font/ when XDG_STATE_HOME is unset
 ├── history.jsonl      # the action log, one JSON record per line, merged from every machine
 ├── sync-state.json    # gist id, last sync time, whether sync is on
 ├── schedule.json      # the outcome of the last scheduled check
-└── terminal-size.json # this machine's terminal size, which size-up and size-down move
+└── terminal-size.json # this machine's default terminal size, for a font never sized here
 ```
 
 A deleted history file is recreated empty by the next command. A font name recorded under an older

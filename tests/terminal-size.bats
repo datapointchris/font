@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
-# size-up and size-down move this machine's chosen size, and each font draws
-# that choice scaled to its digit height. Reading a scaled size back as the
-# choice would compound it on every apply.
+# size-up and size-down move the size of the font on screen, and each font draws
+# its own size, or the machine's default, scaled to its digit height. Reading a
+# scaled size back as the choice would compound it on every apply.
 
 load "$HOME/.local/lib/bats-support/load.bash"
 load "$HOME/.local/lib/bats-assert/load.bash"
@@ -26,7 +26,7 @@ ghostty_written_size() {
   font_trim "$(grep '^font-size' "$GHOSTTY_CONFIG_FILE" | cut -d= -f2)"
 }
 
-@test "a size-up holds across font changes, scaled to each font" {
+@test "a size-up stays with the font on screen, and other fonts keep the default" {
   ghostty_set_font "Half Height"
   assert_equal "$(ghostty_written_size)" 34
 
@@ -36,7 +36,7 @@ ghostty_written_size() {
   assert_equal "$(ghostty_written_size)" 36
 
   ghostty_set_font "Reference Height"
-  assert_equal "$(ghostty_written_size)" 18
+  assert_equal "$(ghostty_written_size)" 17
   ghostty_set_font "Half Height"
   assert_equal "$(ghostty_written_size)" 36
 }

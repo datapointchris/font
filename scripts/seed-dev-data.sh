@@ -151,6 +151,11 @@ emit_scheduled "2026-08-02T09:00:00Z" "Iosevka Term Slab Nerd Font" archlinux ar
 emit_scheduled "2026-08-02T15:00:00Z" "JetBrains Mono Nerd Font" archlinux archlinux
 emit "2026-08-02T15:20:00Z" "Hack Nerd Font" apply archlinux archlinux kitty 14
 
+# Iosevka Term Slab reads small at the default, so it was sized up after a scheduled apply, and every
+# later apply on the arch box draws it at 15.
+jq -nc '{terminal: "kitty", machine: "archlinux", platform: "archlinux", font_size: 14.9,
+  ts: "2026-08-02T09:05:00Z", font: "Iosevka Term Slab Nerd Font", action: "size", size: 15}' >>"$HISTORY"
+
 # Sort chronologically (history is otherwise append-order; readers sort anyway).
 tmp="$(mktemp)"
 jq -s -c 'sort_by(.ts) | .[]' "$HISTORY" >"$tmp"

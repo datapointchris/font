@@ -44,6 +44,10 @@ A timer turned on in dev mode is its own unit, `font-schedule-dev`, so it never 
 
 On WSL the schedule never calls into Windows. A systemd unit there has no `WSL_INTEROP`, so it cannot start `cmd.exe` or `powershell.exe` (microsoft/WSL#8846, closed stale, not fixed). Presence is therefore the newest access time on the user's `/dev/pts` terminals, which moves when a terminal reads a keystroke and not when it is written to. `_windows_terminal_find_settings` globs `/mnt/c/Users` for the same reason rather than asking `cmd.exe` for the username. Do not reach for Windows' own idle time through PowerShell either. Endpoint monitoring on a managed laptop reads a Linux process starting Windows ones on a fixed interval as a pattern rather than an event. A timer run skips the terminal context, so it never reaches the `wmic.exe` resolution lookup either.
 
+## Each font keeps its own size on each machine
+
+Digit height brings fonts close, and some still read a size off. `size-up` and `size-down` therefore move only the font on screen: `change_font_size` writes a `size` history row naming the font, the machine and the chosen size before its digit scale. `get_font_chosen_size` reads this machine's latest row for the font. Each terminal's `*_set_font` draws that size through `calibrate_font_size`. `terminal-size.json` is the default for a font never sized here, and only moves when no font is known. A row syncs like any other. Every reader matches on `.machine`, so another screen's choice never applies here.
+
 ## Tests are bats, at the top of `tests/`
 
 CI runs `bats tests/`, which reads the `.bats` files at the top of `tests/` and does not recurse, so a suite belongs there and loads `tests/helpers.bash`.

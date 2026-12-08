@@ -44,7 +44,7 @@ windows_terminal_set_font() {
   settings=$(_windows_terminal_find_settings) || return 1
 
   local size
-  size=$(calibrate_font_size "$font" "$(get_terminal_base_size)")
+  size=$(calibrate_font_size "$font" "$(get_font_chosen_size "$font")")
 
   cp "$settings" "${settings}.backup"
 

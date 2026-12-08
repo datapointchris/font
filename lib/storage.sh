@@ -125,9 +125,10 @@ _storage_get_terminal_context() {
   fi
 }
 
-# Usage: log_action <action> [font] [message] [trigger]
+# Usage: log_action <action> [font] [message] [trigger] [size]
 # trigger says who applied a font, "manual" or "schedule". A row without one was
-# applied by hand. Absent keys are omitted, never blank.
+# applied by hand. size is the size a "size" row chose for its font, before the
+# font's digit scale. Absent keys are omitted, never blank.
 #
 # A scheduled apply runs with no terminal, so its row carries the machine and
 # platform and none of the fields a terminal reports.
@@ -136,6 +137,7 @@ log_action() {
   local font="${2:-}"
   local message="${3:-}"
   local trigger="${4:-}"
+  local size="${5:-}"
 
   if [[ -z "$action" ]]; then
     echo "Error: action required" >&2
@@ -156,9 +158,11 @@ log_action() {
     --arg act "$action" \
     --arg msg "$message" \
     --arg trigger "$trigger" \
+    --arg size "$size" \
     '$terminal + {machine: $machine, platform: $platform, ts: $ts, font: $font, action: $act}
       + (if $msg == "" then {} else {message: $msg} end)
-      + (if $trigger == "" then {} else {trigger: $trigger} end)' >>"$FONT_HISTORY_FILE"
+      + (if $trigger == "" then {} else {trigger: $trigger} end)
+      + (if $size == "" then {} else {size: ($size | tonumber)} end)' >>"$FONT_HISTORY_FILE"
 }
 
 get_history() {

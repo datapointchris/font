@@ -15,7 +15,7 @@
     "size": {
       "type": ["number", "null"],
       "exclusiveMinimum": 0,
-      "description": "This machine's chosen terminal size in points, which size-up and size-down move. It is meant for 0.74em digits, and each terminal shows it scaled to the font's own digit width. Null until the first apply or size change records one."
+      "description": "The current font's terminal size on this machine, in points: the size size-up and size-down last chose for this font here, else this machine's default. It is meant for 0.74em digits, and each terminal shows it scaled to the font's own digit width. Null until the first apply or size change records one."
     },
     "applied_at": {
       "type": ["string", "null"],

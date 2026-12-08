@@ -146,14 +146,14 @@ get_current_font_size() {
   esac
 }
 
-# The terminal size size-up and size-down choose, kept per machine and never
-# synced, since each screen wants its own. Like every size font writes, it is
-# meant for 0.74em digits, and each terminal gets it scaled to the font it shows.
+# This machine's default terminal size, for a font never sized here. Each screen
+# wants its own, so it is never synced. Like every size font writes, it is meant
+# for 0.74em digits, and each terminal gets it scaled to the font it shows.
 FONT_TERMINAL_SIZE_FILE="$FONT_STATE_DIR/terminal-size.json"
 
-# Until the first size-up or size-down, this is the size the terminal already
-# holds, or 17. It is recorded at once, because the next apply writes a scaled
-# size there, and reading that back as the choice would scale it twice.
+# The default is the size the terminal already holds, or 17. It is recorded at
+# once, because the next apply writes a scaled size there, and reading that back
+# as the default would scale it twice.
 get_terminal_base_size() {
   local size=""
   if [[ -f "$FONT_TERMINAL_SIZE_FILE" ]]; then
@@ -174,16 +174,44 @@ set_terminal_base_size() {
   jq -n --argjson size "$size" '{size: $size}' >"$FONT_TERMINAL_SIZE_FILE"
 }
 
+# The size size-up or size-down last chose for a font on this machine, before
+# its digit scale, or nothing. A choice is a "size" history row, so another
+# machine's choice syncs here and is never read.
+get_font_own_size() {
+  local font="$1"
+  get_history | jq -r --arg font "$font" --arg machine "$(get_machine_id)" \
+    'map(select(.action == "size" and .machine == $machine and .font == $font)) | last | .size // empty'
+}
+
+# A font's size on this machine, before its digit scale: its own size if it has
+# one, else the machine's default.
+get_font_chosen_size() {
+  local font="$1" size=""
+  [[ -n "$font" ]] && size=$(get_font_own_size "$font")
+  [[ -n "$size" ]] || size=$(get_terminal_base_size)
+  printf '%s' "$size"
+}
+
+# This machine's latest apply, else the font Ghostty's file names.
+get_font_on_screen() {
+  local font
+  font=$(get_machine_last_apply | jq -r '.font // empty')
+  [[ -n "$font" ]] || font=$(ghostty_get_font)
+  printf '%s' "$font"
+}
+
 # This machine's current font, as schemas/current-show.schema.json describes it.
 # A desktop binding runs it outside any terminal and offline, so it reads local files and never syncs.
 current_font_document() {
-  local apply size_file="$FONT_TERMINAL_SIZE_FILE"
+  local apply own_size="" size_file="$FONT_TERMINAL_SIZE_FILE"
   apply=$(get_machine_last_apply)
+  [[ -n "$apply" ]] && own_size=$(get_font_own_size "$(jq -r '.font' <<<"$apply")")
   [[ -f "$size_file" ]] || size_file=/dev/null
-  jq -n --argjson apply "${apply:-null}" --slurpfile size_file "$size_file" '{
+  jq -n --argjson apply "${apply:-null}" --argjson own_size "${own_size:-null}" \
+    --slurpfile size_file "$size_file" '{
     schema_version: 1,
     family: $apply.font,
-    size: (($size_file[0].size | numbers) // null),
+    size: ($own_size // ($size_file[0].size | numbers) // null),
     applied_at: $apply.ts,
     trigger: (if $apply == null then null else ($apply.trigger // "manual") end)
   }'
@@ -223,13 +251,16 @@ terminal_apply_font() {
   fi
 }
 
-# Moves this machine's chosen size, then writes every terminal that size scaled
-# to the font it shows.
+# Moves the size of the font on screen, writes every terminal that size scaled
+# to the font it shows, and records it as the font's own on this machine. The
+# default stays where it is, for fonts never sized here. With no font known, the
+# default moves instead.
 change_font_size() {
   local delta="$1"
 
-  local current_size new_size
-  current_size=$(get_terminal_base_size)
+  local font current_size new_size
+  font=$(get_font_on_screen)
+  current_size=$(get_font_chosen_size "$font")
   new_size=$(jq -n --argjson size "$current_size" --argjson delta "$delta" '$size + $delta')
 
   if jq -en --argjson size "$new_size" '$size < 6' >/dev/null; then
@@ -240,7 +271,7 @@ change_font_size() {
     return 1
   fi
 
-  set_terminal_base_size "$new_size"
+  [[ -n "$font" ]] || set_terminal_base_size "$new_size"
 
   ghostty_set_size "$(calibrate_font_size "$(ghostty_get_font)" "$new_size")" 2>/dev/null || true
   kitty_set_size "$(calibrate_font_size "$(kitty_get_font)" "$new_size")" 2>/dev/null || true
@@ -251,8 +282,9 @@ change_font_size() {
     windows_terminal_set_size "$(calibrate_font_size "$(windows_terminal_get_font)" "$new_size")" 2>/dev/null || true
   fi
 
-  local font
-  font=$(ghostty_get_font)
+  # Logged after the write, so the row's terminal font_size is the new one.
+  [[ -z "$font" ]] || log_action "size" "$font" "" "" "$new_size"
+
   echo "$current_size → $new_size, which ${font:-monospace} draws at $(calibrate_font_size "$font" "$new_size")"
 }
 

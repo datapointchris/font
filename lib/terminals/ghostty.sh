@@ -53,7 +53,7 @@ EOF
 ghostty_set_font() {
   local font="$1"
   local size
-  size=$(calibrate_font_size "$font" "$(get_terminal_base_size)")
+  size=$(calibrate_font_size "$font" "$(get_font_chosen_size "$font")")
 
   mkdir -p "$GHOSTTY_CONFIG_DIR"
 

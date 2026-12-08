@@ -56,8 +56,8 @@ Choosing a font
   apply <font>         Apply font to all terminals (auto-logs)
   random               Apply a random font, weighted by time since last use
   last                 Toggle to previously used font
-  size-up              This machine's terminal size one point larger
-  size-down            This machine's terminal size one point smaller
+  size-up              The font on screen one point larger here, kept for that font
+  size-down            The font on screen one point smaller here, kept for that font
 
 Judging the font on screen
   like [message]       Like current font with optional reason
@@ -949,6 +949,7 @@ show_log() {
   local lines
   lines=$(echo "$history" | jq -r '
     "\(.ts) | \(.machine // .platform) | \(.terminal // (if .trigger == "schedule" then "schedule" else "-" end)) | \(.action) | \(.font)" +
+    (if .size then " | \(.size)" else "" end) +
     (if .message then " | \(.message)" else "" end)
   ')
 
