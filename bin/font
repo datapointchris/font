@@ -539,9 +539,14 @@ require_known_font() {
 }
 
 # Usage: unreject_font_cmd <font>
+#
+# A rejected font unrejects whether or not the registry lists it, since reject
+# records whatever font the terminal shows. Only a name that is not rejected is
+# checked against the registry, so a mistyped one is answered as not found.
 unreject_font_cmd() {
   local font="$1"
   if ! get_rejected_font_ids | grep -Fxq -- "$font"; then
+    require_known_font "$font"
     echo "Error: '$font' is not rejected" >&2
     echo "Run 'font list --status rejected' to see the rejected fonts." >&2
     exit 2
