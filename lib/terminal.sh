@@ -66,7 +66,8 @@ detect_terminal() {
 # variable is often what is missing, so the message names each one.
 terminal_unknown_error() {
   echo "Error: font cannot tell which terminal this is." >&2
-  echo "It knows Ghostty (GHOSTTY_RESOURCES_DIR), Kitty (KITTY_WINDOW_ID) and Windows Terminal (WT_SESSION), and none of those variables is set here." >&2
+  echo "It knows Ghostty (GHOSTTY_RESOURCES_DIR), Kitty (KITTY_WINDOW_ID) and" >&2
+  echo "Windows Terminal (WT_SESSION), and none of those variables is set here." >&2
 }
 
 detect_tmux() {

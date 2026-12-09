@@ -850,6 +850,7 @@ show_current_font() {
 
   if [[ "$font" == "Unknown" ]]; then
     terminal_unknown_error
+    echo "Run 'font current show' to read this machine's last applied font anywhere." >&2
     return 1
   fi
 
