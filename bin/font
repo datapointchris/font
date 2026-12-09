@@ -56,8 +56,8 @@ Choosing a font
   apply <font>         Apply font to all terminals (auto-logs)
   random               Apply a random font, weighted by time since last use
   last                 Toggle to previously used font
-  size-up              The font on screen one point larger here, kept for that font
-  size-down            The font on screen one point smaller here, kept for that font
+  size-up              One point larger, kept for the font on screen
+  size-down            One point smaller, kept for the font on screen
 
 Judging the font on screen
   like [message]       Like current font with optional reason
