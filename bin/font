@@ -127,7 +127,7 @@ examples_table() {
   cat <<'EOF'
   font current                    # The font on screen, and how you rated it
   font current show               # This machine's font, from outside a terminal
-  font current show --json        # The same for a script: family, size, its apply
+  font current show --json        # The same for a script: family, size, apply
   font info                       # Pick any font and read its whole history
   font info "Hack Nerd Font"      # One font's whole history, from a script too
   font rank                       # Which fonts you like most and use longest
