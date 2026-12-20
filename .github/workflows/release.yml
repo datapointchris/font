@@ -20,6 +20,9 @@ jobs:
   # Without this, release publishes whatever is on main, linted or not.
   validate:
     uses: ./.github/workflows/validate.yml
+    permissions:
+      actions: write
+      contents: read
 
   # go-semantic-release reads no language, so a shell repository that ships
   # only a tag calls it. `font update` moves between the tags it cuts.
