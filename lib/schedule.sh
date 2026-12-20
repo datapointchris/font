@@ -378,13 +378,41 @@ _schedule_unsupported() {
   return 1
 }
 
+# The timer lives in the user manager. A shell started outside a login session,
+# such as one from su or a service, has no bus to reach it.
+_schedule_user_manager_reachable() {
+  systemctl --user show-environment &>/dev/null
+}
+
+# Args: $1 the font schedule verb that needed the user manager.
+_schedule_user_manager_unreachable() {
+  echo "Error: font schedule $1 could not reach the systemd user manager, which runs the timer" >&2
+  echo "  Run font schedule $1 from a terminal on your desktop." >&2
+  return 1
+}
+
+# Runs one systemctl --user step, naming the step and systemd's reason when it fails.
+# Args: $1 what the step does, as a phrase after "could not"; the rest, systemctl's arguments.
+_schedule_systemctl() {
+  local step="$1" reason
+  shift
+  if ! reason=$(systemctl --user "$@" 2>&1 >/dev/null); then
+    echo "Error: systemd could not $step: ${reason:-it gave no reason}" >&2
+    return 1
+  fi
+}
+
 schedule_on() {
   case "$(schedule_supervisor)" in
     systemd)
+      if ! _schedule_user_manager_reachable; then
+        _schedule_user_manager_unreachable on
+        return 1
+      fi
       _schedule_write_systemd
-      systemctl --user daemon-reload
-      systemctl --user --quiet enable "$FONT_SCHEDULE_UNIT.timer"
-      systemctl --user restart "$FONT_SCHEDULE_UNIT.timer"
+      _schedule_systemctl "reload the user units" daemon-reload || return 1
+      _schedule_systemctl "enable $FONT_SCHEDULE_UNIT.timer" --quiet enable "$FONT_SCHEDULE_UNIT.timer" || return 1
+      _schedule_systemctl "start $FONT_SCHEDULE_UNIT.timer" restart "$FONT_SCHEDULE_UNIT.timer" || return 1
       ;;
     launchd)
       _schedule_write_launchd
@@ -406,11 +434,15 @@ schedule_on() {
 schedule_off() {
   case "$(schedule_supervisor)" in
     systemd)
+      if ! _schedule_user_manager_reachable; then
+        _schedule_user_manager_unreachable off
+        return 1
+      fi
       local dir
       dir=$(_schedule_systemd_dir)
       systemctl --user --quiet disable --now "$FONT_SCHEDULE_UNIT.timer" 2>/dev/null || true
       rm -f "$dir/$FONT_SCHEDULE_UNIT.service" "$dir/$FONT_SCHEDULE_UNIT.timer"
-      systemctl --user daemon-reload
+      _schedule_systemctl "reload the user units" daemon-reload || return 1
       ;;
     launchd)
       launchctl bootout "gui/$(id -u)/$FONT_SCHEDULE_LABEL" 2>/dev/null || true
@@ -439,16 +471,25 @@ _schedule_warn_idle_hint() {
   fi
 }
 
+# Prints the timer's state, and succeeds only when the timer will fire.
 _schedule_timer_state() {
   case "$(schedule_supervisor)" in
     systemd)
-      echo "timer $(systemctl --user is-active "$FONT_SCHEDULE_UNIT.timer" 2>/dev/null || true)"
+      local state
+      state=$(systemctl --user is-active "$FONT_SCHEDULE_UNIT.timer" 2>/dev/null || true)
+      if [[ -z "$state" ]]; then
+        echo "the systemd user manager is not reachable from this session"
+        return 1
+      fi
+      echo "timer $state"
+      [[ "$state" == "active" ]]
       ;;
     launchd)
       if launchctl print "gui/$(id -u)/$FONT_SCHEDULE_LABEL" &>/dev/null; then
         echo "agent loaded"
       else
         echo "agent not loaded"
+        return 1
       fi
       ;;
   esac
@@ -503,7 +544,13 @@ schedule_status() {
   local on=false
   schedule_is_on && on=true
   if [[ "$on" == true ]]; then
-    echo "Status: On ✓ ($(_schedule_timer_state))"
+    local timer_state
+    if timer_state=$(_schedule_timer_state); then
+      echo "Status: On ✓ ($timer_state)"
+    else
+      echo "Status: On ✗ ($timer_state)"
+      echo "  Start it again with: font schedule on"
+    fi
   else
     echo "Status: Off"
   fi
