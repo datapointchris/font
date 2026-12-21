@@ -655,14 +655,14 @@ _render_rank_section() {
   local c_blue='\033[0;34m'
   local bar_width=10
 
-  # Sort and pick the metric each section ranks on. BY LIKES ranks on score
-  # (recency breaks ties); BY HOURS USED ranks on raw usage seconds.
+  # Each section lists the fonts in the position get_ranked_fonts gave them, and
+  # scales its bars by the metric that position ranks on.
   local sorted max
   if [[ "$mode" == "likes" ]]; then
-    sorted=$(echo "$rankings" | jq -c 'sort_by(.score, .sort_key) | reverse | .[]')
+    sorted=$(echo "$rankings" | jq -c 'sort_by(.likes_pos) | .[]')
     max=$(echo "$rankings" | jq '[.[].score] | max // 0')
   else
-    sorted=$(echo "$rankings" | jq -c 'sort_by(.usage_seconds) | reverse | .[]')
+    sorted=$(echo "$rankings" | jq -c 'sort_by(.hours_pos) | .[]')
     max=$(echo "$rankings" | jq '[.[].usage_seconds] | max // 0')
   fi
 
@@ -734,11 +734,8 @@ _render_turns_section() {
 }
 
 show_rankings() {
-  # Restrict to fonts in the current registry, then rank the same set two ways.
-  local available_json rankings count
-  available_json=$(list_fonts | jq -R . | jq -s .)
-  rankings=$(get_rankings | jq -s --argjson avail "$available_json" \
-    'map(select(.font as $f | ($avail | index($f)) != null))')
+  local rankings count
+  rankings=$(get_ranked_fonts)
 
   count=$(echo "$rankings" | jq 'length')
   if [[ "$count" -eq 0 ]]; then

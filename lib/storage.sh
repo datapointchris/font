@@ -316,18 +316,10 @@ get_font_monthly_usage_map() {
 # the total ranked. Positions are null when the font is not in the ranked set.
 get_font_rank_positions() {
   local font="$1"
-  local available_json
-  available_json=$(list_fonts | jq -R . | jq -s .)
 
-  get_rankings | jq -s --argjson avail "$available_json" --arg font "$font" '
-    map(select(.font as $f | ($avail | index($f)) != null)) as $r |
-    ($r | sort_by(.score, .sort_key) | reverse | map(.font) | index($font)) as $li |
-    ($r | sort_by(.usage_seconds) | reverse | map(.font) | index($font)) as $hi |
-    {
-      total: ($r | length),
-      likes_pos: (if $li == null then null else $li + 1 end),
-      hours_pos: (if $hi == null then null else $hi + 1 end)
-    }
+  get_ranked_fonts | jq --arg font "$font" '
+    (map(select(.font == $font)) | first) as $hit |
+    {total: length, likes_pos: $hit.likes_pos, hours_pos: $hit.hours_pos}
   '
 }
 
@@ -434,8 +426,24 @@ get_rankings() {
       end
     ) |
     map(select(. != null)) |
-    sort_by(.score, .sort_key) | reverse |
     .[]
+  '
+}
+
+# The fonts `font rank` ranks, as one JSON array: every unrejected font the
+# registry manages, in likes order, each carrying its 1-based likes_pos and
+# hours_pos. Likes order is by score with the latest apply breaking ties, and
+# hours order is by usage seconds. Every reader of a rank position reads it here.
+get_ranked_fonts() {
+  local available_json
+  available_json=$(list_fonts | jq -R . | jq -s .)
+
+  get_rankings | jq -s -c --argjson avail "$available_json" '
+    map(select(.font as $f | ($avail | index($f)) != null)) as $ranked |
+    ($ranked | sort_by(.usage_seconds) | reverse | map(.font)) as $by_hours |
+    $ranked | sort_by(.score, .sort_key) | reverse |
+    to_entries |
+    map(.value.font as $f | .value + {likes_pos: (.key + 1), hours_pos: (($by_hours | index($f)) + 1)})
   '
 }
 
