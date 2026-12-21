@@ -538,6 +538,37 @@ require_known_font() {
   fi
 }
 
+# Exits 2 on an argument a verb does not read, with the verb's usage. A
+# mistyped flag would otherwise run the verb as if it were absent: `font install
+# --chek` installs, and `font apply X --dry-run` applies.
+# Usage: refuse_argument <verb> <argument>
+refuse_argument() {
+  local verb="$1" arg="$2"
+  if [[ "$arg" == -* ]]; then
+    echo "Error: font $verb has no flag '$arg'" >&2
+  else
+    echo "Error: font $verb takes no argument '$arg'" >&2
+  fi
+  verb_usage "$verb" >&2
+  exit 2
+}
+
+# Refuses the first of any arguments left over once a verb has read its own.
+# Usage: refuse_arguments <verb> [argument...]
+refuse_arguments() {
+  local verb="$1"
+  shift
+  [[ $# -eq 0 ]] || refuse_argument "$verb" "$1"
+}
+
+# Refuses a word that starts with a dash where a verb reads a font name or a
+# message, because font has no such flag for it to mean.
+# Usage: refuse_flag <verb> [word]
+refuse_flag() {
+  local verb="$1" word="${2:-}"
+  [[ "$word" != -* ]] || refuse_argument "$verb" "$word"
+}
+
 # Usage: unreject_font_cmd <font>
 #
 # A rejected font unrejects whether or not the registry lists it, since reject
@@ -1306,6 +1337,8 @@ main() {
       ;;
     info)
       if [[ -n "${2:-}" ]]; then
+        refuse_flag info "$2"
+        refuse_arguments info "${@:3}"
         require_known_font "$2"
         display_font_details "$2" "full"
       else
@@ -1313,6 +1346,7 @@ main() {
       fi
       ;;
     change)
+      refuse_arguments change "${@:2}"
       change_font
       ;;
     apply)
@@ -1321,50 +1355,68 @@ main() {
         verb_usage apply >&2
         exit 2
       fi
+      refuse_flag apply "$2"
+      refuse_arguments apply "${@:3}"
       require_known_font "$2"
       apply_font_cmd "$2"
       ;;
     size-up)
+      refuse_arguments size-up "${@:2}"
       cmd_size_up
       ;;
     size-down)
+      refuse_arguments size-down "${@:2}"
       cmd_size_down
       ;;
     like)
+      refuse_flag like "${2:-}"
       mark_liked "${@:2}"
       ;;
     dislike)
+      refuse_flag dislike "${2:-}"
       mark_disliked "${@:2}"
       ;;
     note)
+      refuse_flag note "${2:-}"
       add_note "${@:2}"
       ;;
     random)
+      refuse_arguments random "${@:2}"
       random_font
       ;;
     last)
+      refuse_arguments last "${@:2}"
       cmd_font_last
       ;;
     rank)
+      refuse_arguments rank "${@:2}"
       show_rankings
       ;;
     stats)
+      refuse_arguments stats "${@:2}"
       show_stats
       ;;
     log)
+      refuse_arguments log "${@:2}"
       show_log
       ;;
     reject)
+      refuse_flag reject "${2:-}"
       mark_rejected "${@:2}"
       ;;
     unreject)
       if [[ -n "${2:-}" ]]; then
+        refuse_flag unreject "$2"
+        refuse_arguments unreject "${@:3}"
         unreject_font_cmd "$2"
       else
         unreject_font_interactive
       fi
       ;;
     sync)
+      case "${2:-}" in
+        init | status | push | pull | off | on) refuse_arguments "sync $2" "${@:3}" ;;
+      esac
       case "${2:-}" in
         "") verb_usage sync ;;
         init)
@@ -1406,6 +1458,9 @@ main() {
       ;;
     schedule)
       case "${2:-}" in
+        status | on | off | run) refuse_arguments "schedule $2" "${@:3}" ;;
+      esac
+      case "${2:-}" in
         "") verb_usage schedule ;;
         status) schedule_status ;;
         on) schedule_on ;;
@@ -1419,9 +1474,15 @@ main() {
       esac
       ;;
     install)
+      case "${2:-}" in
+        "" | --check) ;;
+        *) refuse_argument install "$2" ;;
+      esac
+      refuse_arguments install "${@:3}"
       install_fonts "${2:-}"
       ;;
     update)
+      refuse_arguments update "${@:2}"
       if ! declare -F bashselfupdate_update &>/dev/null; then
         echo "✗ font update failed: bashselfupdate is not installed" >&2
         echo "  Re-run the installer: bash $FONT_APP_DIR/install.sh" >&2
