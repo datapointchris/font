@@ -22,6 +22,10 @@ The Gist's merged `history.jsonl` stays in place and is never read. A machine on
 
 The local `history.jsonl` does not change shape. It stays one merged file and `lib/storage.sh` never learns the Gist holds more than one.
 
+## Every GitHub call goes through `font_gh`
+
+`font_gh` in `lib/sync.sh` is the one door to GitHub: the gist sync, `font install`'s release download and `scripts/split-gist-history.sh` all call it, never `gh` directly. A timeout, a retry or a test stub belongs there. The `command -v gh` probes only ask whether gh is installed, and stay as they are.
+
 ## A value that starts with a dash is read as a flag
 
 A font name, a config value and a rating message can each start with a dash, and each of the three places below reads one.

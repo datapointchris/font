@@ -17,7 +17,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/../lib/storage.sh"
+source "$SCRIPT_DIR/../lib/sync.sh"
 
 APPLY=false
 [[ "${1:-}" == "--apply" ]] && APPLY=true
@@ -28,7 +28,7 @@ if [[ -z "$GIST_ID" ]]; then
   exit 1
 fi
 
-REMOTE=$(gh gist view "$GIST_ID" --filename history.jsonl --raw 2>/dev/null || true)
+REMOTE=$(font_gh gist view "$GIST_ID" --filename history.jsonl --raw 2>/dev/null || true)
 if [[ -z "$REMOTE" ]]; then
   echo "Gist $GIST_ID has no history.jsonl to split" >&2
   exit 1
@@ -58,7 +58,7 @@ echo ""
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
-EXISTING=$(gh gist view "$GIST_ID" --files 2>/dev/null || true)
+EXISTING=$(font_gh gist view "$GIST_ID" --files 2>/dev/null || true)
 
 while IFS= read -r machine; do
   [[ -z "$machine" ]] && continue
@@ -68,9 +68,9 @@ while IFS= read -r machine; do
 
   if $APPLY; then
     if grep -qxF "$filename" <<<"$EXISTING"; then
-      gh gist edit "$GIST_ID" --filename "$filename" "$TMPDIR/$filename"
+      font_gh gist edit "$GIST_ID" --filename "$filename" "$TMPDIR/$filename"
     else
-      gh gist edit "$GIST_ID" --add "$TMPDIR/$filename"
+      font_gh gist edit "$GIST_ID" --add "$TMPDIR/$filename"
     fi
   fi
 done <<<"$MACHINES"

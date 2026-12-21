@@ -14,6 +14,12 @@ source "$_SYNC_APP_DIR/lib/storage.sh"
 FONT_SYNC_STATE_FILE="$FONT_STATE_DIR/sync-state.json"
 FONT_GIST_DESCRIPTION="font-preferences"
 
+# The one door to GitHub. Every gh call in font goes through here, so a timeout,
+# a retry or a test stub is added once rather than at each call site.
+font_gh() {
+  gh "$@"
+}
+
 # Check if gh CLI is installed and authenticated
 _sync_check_gh() {
   if ! command -v gh &>/dev/null; then
@@ -22,7 +28,7 @@ _sync_check_gh() {
     return 1
   fi
 
-  if ! gh auth status &>/dev/null 2>&1; then
+  if ! font_gh auth status &>/dev/null 2>&1; then
     echo "Error: Not authenticated with GitHub" >&2
     echo "Run: gh auth login" >&2
     return 1
@@ -77,7 +83,7 @@ _sync_update_state() {
 
 # Find existing gist by description
 _sync_find_gist() {
-  gh gist list --limit 100 2>/dev/null \
+  font_gh gist list --limit 100 2>/dev/null \
     | grep -F "$FONT_GIST_DESCRIPTION" \
     | head -1 \
     | awk '{print $1}' || true
@@ -103,7 +109,7 @@ _sync_remote_files() {
   local gist_id="$1"
   local listing
 
-  if ! listing=$(gh gist view "$gist_id" --files 2>/dev/null); then
+  if ! listing=$(font_gh gist view "$gist_id" --files 2>/dev/null); then
     echo "Error: could not read gist $gist_id. 'font sync status' checks gh." >&2
     return 1
   fi
@@ -115,7 +121,7 @@ _sync_fetch_file() {
   local gist_id="$1"
   local filename="$2"
 
-  if ! gh gist view "$gist_id" --filename "$filename" --raw 2>/dev/null; then
+  if ! font_gh gist view "$gist_id" --filename "$filename" --raw 2>/dev/null; then
     echo "Error: could not read $filename from gist $gist_id" >&2
     return 1
   fi
@@ -138,7 +144,7 @@ _sync_create_gist() {
   [[ -s "$seed" ]] || echo "{}" >"$seed"
 
   local gist_url
-  gist_url=$(gh gist create "$seed" --desc "$FONT_GIST_DESCRIPTION" 2>/dev/null)
+  gist_url=$(font_gh gist create "$seed" --desc "$FONT_GIST_DESCRIPTION" 2>/dev/null)
 
   # Extract gist ID from URL
   echo "$gist_url" | grep -oE '[a-f0-9]{32}' | head -1
@@ -339,7 +345,7 @@ sync_push() {
   fi
 
   local gh_error
-  if ! gh_error=$(gh gist edit "$gist_id" "${edit_args[@]}" 2>&1 >/dev/null); then
+  if ! gh_error=$(font_gh gist edit "$gist_id" "${edit_args[@]}" 2>&1 >/dev/null); then
     rm -rf "$tmpdir"
     echo "Error: could not write $own_file to gist $gist_id: $gh_error" >&2
     return 1

@@ -1198,7 +1198,7 @@ install_fonts() {
       return 1
     fi
     echo "Downloading curated fonts (release: $FONT_RELEASE_TAG)..."
-    if ! gh release download "$FONT_RELEASE_TAG" \
+    if ! font_gh release download "$FONT_RELEASE_TAG" \
       --repo "$FONT_RELEASE_REPO" \
       --pattern "fonts.tar.xz" \
       --dir "$tmpdir" 2>/dev/null; then
