@@ -117,6 +117,26 @@ IFS= read -r -d '' _JQ_TIMELINE_DEFS <<'JQ' || true
       };
 JQ
 
+# What one font's rows say about it, defined once so every query agrees: its
+# likes, dislikes and score, and whether it is rejected. A font is rejected when
+# its latest reject or unreject is a reject, and last_reject is that row, or null.
+#
+# font_state reads one font's rows, as group_by(.font) yields them.
+IFS= read -r -d '' _JQ_FONT_STATE_DEFS <<'JQ' || true
+  def font_state:
+    (map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last) as $last_reject
+    | (map(select(.action == "like")) | length) as $likes
+    | (map(select(.action == "dislike")) | length) as $dislikes
+    | {
+        font: .[0].font,
+        likes: $likes,
+        dislikes: $dislikes,
+        score: ($likes - $dislikes),
+        rejected: ($last_reject.action == "reject"),
+        last_reject: $last_reject
+      };
+JQ
+
 _storage_get_terminal_context() {
   if type -t get_terminal_context &>/dev/null; then
     get_terminal_context
@@ -208,16 +228,17 @@ get_font_stats() {
     return 1
   fi
 
-  get_history | jq --arg font "$font" '
+  get_history | jq --arg font "$font" "$_JQ_FONT_STATE_DEFS"'
     map(select(.font == $font)) |
+    font_state as $state |
     {
       font: $font,
       total_actions: length,
-      likes: map(select(.action == "like")) | length,
-      dislikes: map(select(.action == "dislike")) | length,
+      likes: $state.likes,
+      dislikes: $state.dislikes,
       notes: map(select(.action == "note")) | length,
       applies: map(select(.action == "apply")) | length,
-      score: ((map(select(.action == "like")) | length) - (map(select(.action == "dislike")) | length)),
+      score: $state.score,
       last_used: map(select(.action == "apply")) | max_by(.ts) | .ts // "never",
       platforms: [.[].platform] | unique,
       machines: [.[].machine // "unknown"] | unique
@@ -321,18 +342,18 @@ get_stats_overview() {
   current_font=$(get_font_on_screen 2>/dev/null || echo "")
   usage_map=$(calculate_usage_time "$current_font")
 
-  get_history | jq -c --argjson usage "$usage_map" "$_JQ_TIMELINE_DEFS"'
-    (group_by(.font)) as $byfont |
+  get_history | jq -c --argjson usage "$usage_map" "$_JQ_TIMELINE_DEFS$_JQ_FONT_STATE_DEFS"'
+    (group_by(.font) | map(font_state)) as $states |
     (min_by(.ts).ts // null) as $first |
     (max_by(.ts).ts // null) as $last |
     {
-      fonts_tried: ($byfont | length),
+      fonts_tried: ($states | length),
       first_ts: $first,
       last_ts: $last,
       span_days: (if $first and $last then (($last | parse_ts) - ($first | parse_ts)) / 86400 | floor else 0 end),
       total_usage_seconds: ([$usage[]] | add // 0),
-      liked_fonts: ([$byfont[] | select((map(select(.action == "like")) | length) > (map(select(.action == "dislike")) | length))] | length),
-      rejected_fonts: ([$byfont[] | select((map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last | .action) == "reject")] | length),
+      liked_fonts: ([$states[] | select(.score > 0)] | length),
+      rejected_fonts: ([$states[] | select(.rejected)] | length),
       total_applies: ([.[] | select(.action == "apply")] | length)
     }
   '
@@ -345,15 +366,11 @@ get_stats_divergence() {
   current_font=$(get_font_on_screen 2>/dev/null || echo "")
   usage_map=$(calculate_usage_time "$current_font")
 
-  get_history | jq -c --argjson usage "$usage_map" '
-    group_by(.font) | map({
-      font: .[0].font,
-      likes: (map(select(.action == "like")) | length),
-      dislikes: (map(select(.action == "dislike")) | length),
-      score: ((map(select(.action == "like")) | length) - (map(select(.action == "dislike")) | length)),
-      usage: ($usage[.[0].font] // 0),
-      rejected: ((map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last | .action // "none") == "reject")
-    })
+  get_history | jq -c --argjson usage "$usage_map" "$_JQ_FONT_STATE_DEFS"'
+    group_by(.font) | map(
+      font_state |
+      {font, likes, dislikes, score, usage: ($usage[.font] // 0), rejected}
+    )
     | map(select(.rejected | not))
     | (map(.usage) | map(select(. > 0))) as $used |
       (if ($used | length) > 0 then (($used | add) / ($used | length)) else 0 end) as $mean_usage |
@@ -397,19 +414,18 @@ get_rankings() {
   local usage_times
   usage_times=$(calculate_usage_time "$current_font")
 
-  get_history | jq -c --argjson usage "$usage_times" '
+  get_history | jq -c --argjson usage "$usage_times" "$_JQ_FONT_STATE_DEFS"'
     group_by(.font) |
     map(
-      . as $actions |
-      ($actions | map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last | .action // "none") as $reject_status |
-      if $reject_status == "reject" then
+      font_state as $state |
+      if $state.rejected then
         null
       else
         {
-          font: .[0].font,
-          likes: map(select(.action == "like")) | length,
-          dislikes: map(select(.action == "dislike")) | length,
-          score: ((map(select(.action == "like")) | length) - (map(select(.action == "dislike")) | length)),
+          font: $state.font,
+          likes: $state.likes,
+          dislikes: $state.dislikes,
+          score: $state.score,
           last_used: (map(select(.action == "apply")) | max_by(.ts) | .ts // "never"),
           platforms: [.[].platform] | unique | join(","),
           usage_seconds: ($usage[.[0].font] // 0),
@@ -528,17 +544,16 @@ get_rejected_font_info() {
 }
 
 list_rejected_fonts() {
-  get_history | jq -c '
+  get_history | jq -c "$_JQ_FONT_STATE_DEFS"'
     group_by(.font) |
     map(
-      . as $actions |
-      ($actions | map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last) as $last |
-      if $last.action == "reject" then
+      font_state as $state |
+      if $state.rejected then
         {
-          font: .[0].font,
-          rejected_date: $last.ts,
-          reason: $last.message,
-          platforms: [$actions[].platform] | unique
+          font: $state.font,
+          rejected_date: $state.last_reject.ts,
+          reason: $state.last_reject.message,
+          platforms: [.[].platform] | unique
         }
       else
         null
@@ -557,14 +572,8 @@ list_rejected_fonts() {
 # under the name the registry uses. A raw read compares "FiraCode Nerd Font"
 # against a registry saying "Fira Code Nerd Font" and finds no rejection at all.
 get_rejected_font_ids() {
-  get_history | jq -r '
-    group_by(.font) |
-    map(
-      (map(select(.action == "reject" or .action == "unreject")) | sort_by(.ts) | last | .action // "none") as $last |
-      if $last == "reject" then .[0].font else null end
-    ) |
-    map(select(. != null)) |
-    .[]
+  get_history | jq -r "$_JQ_FONT_STATE_DEFS"'
+    group_by(.font)[] | font_state | select(.rejected) | .font
   '
 }
 
