@@ -16,14 +16,12 @@ setup() {
   source_font_libs
 }
 
-# Font names in the order `font rank` prints them, both sections in turn.
+# Font names in each ranking's order, by likes and then by hours.
 rank_order() {
-  "$FONT_ROOT/bin/font" rank \
-    | sed $'s/\e\[[0-9;]*m//g' \
-    | awk '/^ *[0-9]+\. / { print $2, $3 }'
+  get_ranked_fonts | jq -r 'sort_by(.likes_pos)[].font, sort_by(.hours_pos)[].font'
 }
 
-@test "font rank sorts by likes and by hours apart, over curated unrejected fonts" {
+@test "the rankings sort by likes and by hours apart, over curated unrejected fonts" {
   use_fixture_font_registry "Liked Mono" "Used Mono" "Rejected Mono"
   add_history_record "2025-01-01T00:00:00Z" "Used Mono" apply
   add_history_record "2025-01-03T00:00:00Z" "Liked Mono" apply

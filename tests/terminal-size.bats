@@ -34,7 +34,7 @@ ghostty_written_size() {
 
   run change_font_size 1
   assert_success
-  assert_output "17 → 18, which Half Height draws at 36"
+  assert_equal "$(get_font_own_size "Half Height")" 18
   assert_equal "$(ghostty_written_size)" 36
 
   ghostty_set_font "Reference Height"
