@@ -175,11 +175,16 @@ get_font_chosen_size() {
   printf '%s' "$size"
 }
 
-# This machine's latest apply, else the font Ghostty's file names.
+# The font on screen, and the one answer every caller asks for it: the font of
+# the terminal this shell runs in, else this machine's latest apply. A timer or a
+# desktop binding runs in no terminal, so there the latest apply names it. Empty
+# when neither knows.
 get_font_on_screen() {
   local font
-  font=$(get_machine_last_apply | jq -r '.font // empty')
-  [[ -n "$font" ]] || font=$(ghostty_get_font)
+  font=$(get_current_font 2>/dev/null) || font=""
+  if [[ -z "$font" || "$font" == "Unknown" ]]; then
+    font=$(get_machine_last_apply | jq -r '.font // empty')
+  fi
   printf '%s' "$font"
 }
 

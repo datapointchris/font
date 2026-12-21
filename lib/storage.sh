@@ -242,7 +242,7 @@ calculate_usage_time() {
 get_font_usage_stats() {
   local font="$1"
   local current_font
-  current_font=$(get_current_font 2>/dev/null || echo "")
+  current_font=$(get_font_on_screen 2>/dev/null || echo "")
 
   get_history | jq -c --arg font "$font" --arg current "$current_font" --arg machine "$(get_machine_id)" "$_JQ_TIMELINE_DEFS"'
     ([apply_spans($machine; $current) | select(.font == $font)]) as $spans |
@@ -281,7 +281,7 @@ get_font_context_mode() {
 get_font_monthly_usage_map() {
   local font="$1"
   local current_font
-  current_font=$(get_current_font 2>/dev/null || echo "")
+  current_font=$(get_font_on_screen 2>/dev/null || echo "")
 
   get_history | jq -c --arg font "$font" --arg current "$current_font" --arg machine "$(get_machine_id)" "$_JQ_TIMELINE_DEFS"'
     [apply_spans($machine; $current) | select(.font == $font and .seconds != null)]
@@ -318,7 +318,7 @@ get_font_rank_positions() {
 # often testing ends in a like vs a rejection. Rates are over distinct fonts.
 get_stats_overview() {
   local current_font usage_map
-  current_font=$(get_current_font 2>/dev/null || echo "")
+  current_font=$(get_font_on_screen 2>/dev/null || echo "")
   usage_map=$(calculate_usage_time "$current_font")
 
   get_history | jq -c --argjson usage "$usage_map" "$_JQ_TIMELINE_DEFS"'
@@ -342,7 +342,7 @@ get_stats_overview() {
 # and fonts liked but barely used (liked_not_used). Rejected fonts are excluded.
 get_stats_divergence() {
   local current_font usage_map
-  current_font=$(get_current_font 2>/dev/null || echo "")
+  current_font=$(get_font_on_screen 2>/dev/null || echo "")
   usage_map=$(calculate_usage_time "$current_font")
 
   get_history | jq -c --argjson usage "$usage_map" '
@@ -377,7 +377,7 @@ get_stats_discovery() {
 # The most-used font on each machine, by attributed usage time.
 get_stats_machine_favorites() {
   local current_font
-  current_font=$(get_current_font 2>/dev/null || echo "")
+  current_font=$(get_font_on_screen 2>/dev/null || echo "")
 
   get_history | jq -c --arg current "$current_font" --arg machine "$(get_machine_id)" "$_JQ_TIMELINE_DEFS"'
     [apply_spans($machine; $current) | select(.seconds != null) | .machine //= "unknown"]
@@ -392,7 +392,7 @@ get_stats_machine_favorites() {
 
 get_rankings() {
   local current_font
-  current_font=$(get_current_font 2>/dev/null || echo "")
+  current_font=$(get_font_on_screen 2>/dev/null || echo "")
 
   local usage_times
   usage_times=$(calculate_usage_time "$current_font")

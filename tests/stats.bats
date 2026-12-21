@@ -2,9 +2,9 @@
 # What `font rank`, `font stats` and the per-font page read out of the history.
 #
 # Usage time is reconstructed from the gap to the next apply on the same
-# machine, and the open-ended last apply counts only for the font on screen. No
-# fixture applies the font the sandbox reads as current, so every duration here
-# is closed.
+# machine, and the open-ended last apply counts only for the font on screen. The
+# suite runs as if in Ghostty, whose sandbox file names monospace, and no
+# fixture applies monospace, so every duration here is closed.
 
 load "$HOME/.local/lib/bats-support/load.bash"
 load "$HOME/.local/lib/bats-assert/load.bash"
@@ -12,6 +12,7 @@ load "$HOME/.local/lib/bats-assert/load.bash"
 setup() {
   load "$BATS_TEST_DIRNAME/helpers.bash"
   isolate_font_state
+  export GHOSTTY_RESOURCES_DIR="$BATS_TEST_TMPDIR"
   source_font_libs
 }
 

@@ -1016,9 +1016,8 @@ cmd_font_last() {
     return 1
   fi
 
-  # Get current font from terminal config
   local current
-  current=$(get_current_font)
+  current=$(get_font_on_screen)
 
   # Get the two most recent fonts
   local font_0 font_1
@@ -1049,14 +1048,9 @@ random_font() {
   fi
 
   # Dropping the current font only when something else can be picked, so a
-  # single-font install still applies rather than erroring. With no terminal,
-  # which is how the schedule runs, there is no terminal file to read it from,
-  # so this machine's latest apply names it.
+  # single-font install still applies rather than erroring.
   local current
-  current=$(get_current_font 2>/dev/null || echo "")
-  if [[ "$current" == "Unknown" ]]; then
-    current=$(get_machine_last_apply | jq -r '.font // empty')
-  fi
+  current=$(get_font_on_screen)
   if [[ -n "$current" ]] && [[ ${#candidates[@]} -gt 1 ]]; then
     local remaining=()
     local font

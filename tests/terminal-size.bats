@@ -9,6 +9,8 @@ load "$HOME/.local/lib/bats-assert/load.bash"
 setup() {
   load "$BATS_TEST_DIRNAME/helpers.bash"
   isolate_font_state
+  # The font on screen is the one Ghostty's sandbox file names.
+  export GHOSTTY_RESOURCES_DIR="$BATS_TEST_TMPDIR"
   export FONT_REGISTRY_FILE="$BATS_TEST_TMPDIR/font-registry.json"
   jq -n '{
     "Half Height": {managed: true, digit_height: 0.37},
