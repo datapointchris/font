@@ -8,6 +8,13 @@ FONTS_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
 STAGING="$WORK_DIR/staging"
 OUTPUT="$SCRIPT_DIR/../fonts.tar.xz"
 
+# The archive this builds is what `font install` ships, so each tool it runs is
+# named exactly. fonttools has no required dependencies, so its version pins
+# the whole tree uvx installs. The patcher image is named by digest; it is the
+# one the nerdfonts/patcher tag resolved to.
+FONTTOOLS="fonttools==4.69.1"
+PATCHER_IMAGE="nerdfonts/patcher@sha256:5afde49c2b29eb5628bcae0b5e814acc32d39335631228d6532455f9dbe02d3a"
+
 echo "Working directory: $WORK_DIR"
 mkdir -p "$STAGING"
 
@@ -51,7 +58,7 @@ IOSEVKA_TTC="$FONTS_SRC/SGr-IosevkaTermSlab.ttc"
 IOSEVKA_EXTRACT="$WORK_DIR/iosevka-extract"
 mkdir -p "$IOSEVKA_EXTRACT"
 
-uvx --from fonttools python3 -c "
+uvx --from "$FONTTOOLS" python3 -c "
 from fontTools.ttLib import TTFont
 import os
 
@@ -111,7 +118,7 @@ for ttf in "$IOSEVKA_EXTRACT"/*.ttf; do
   docker run --rm \
     -v "$SINGLE_IN":/in \
     -v "$IOSEVKA_PATCHED":/out \
-    nerdfonts/patcher \
+    "$PATCHER_IMAGE" \
     --complete --no-progressbars
 done
 
@@ -126,7 +133,7 @@ cp "$IOSEVKA_PATCHED"/*.ttf "$STAGING/" 2>/dev/null || true
 echo ""
 echo "Step 4: Renaming all fonts to use spaces in family names..."
 
-uvx --from fonttools python3 -c "
+uvx --from "$FONTTOOLS" python3 -c "
 import os, glob, re
 
 # Rename mapping: old family name -> new family name
@@ -248,7 +255,7 @@ print(f'  Total renamed: {renamed_count}/{len(fonts)} files')
 echo ""
 echo "Step 5: Verifying font family names..."
 
-uvx --from fonttools python3 -c "
+uvx --from "$FONTTOOLS" python3 -c "
 import os, glob
 from fontTools.ttLib import TTFont
 
@@ -277,6 +284,14 @@ tar cf - -- *.ttf *.otf 2>/dev/null | xz -9 >"$OUTPUT"
 
 size=$(du -h "$OUTPUT" | cut -f1)
 echo "  Archive: $OUTPUT ($size)"
+
+# The checksum a release of this archive publishes beside it.
+if command -v sha256sum &>/dev/null; then
+  digest=$(sha256sum "$OUTPUT" | cut -d' ' -f1)
+else
+  digest=$(shasum -a 256 "$OUTPUT" | cut -d' ' -f1)
+fi
+echo "  sha256: $digest"
 
 # ── Cleanup ───────────────────────────────────────────────────────────
 
