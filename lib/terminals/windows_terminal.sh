@@ -20,6 +20,17 @@ _windows_terminal_find_settings() {
   return 1
 }
 
+# Windows Terminal's settings are reachable only from WSL.
+windows_terminal_available() {
+  [[ "$(detect_platform 2>/dev/null || echo unknown)" == "wsl" ]]
+}
+
+# Windows Terminal writes its own settings on first launch, so there is nothing
+# to create.
+windows_terminal_init() {
+  return 0
+}
+
 windows_terminal_get_font() {
   local settings
   settings=$(_windows_terminal_find_settings) || return 1

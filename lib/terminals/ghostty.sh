@@ -50,10 +50,11 @@ tabbar tabbox tab .title {
 EOF
 }
 
-ghostty_set_font() {
+# The one writer of both files. Setting the font, setting the size and the
+# first-run default all go through it, so the files always carry the same keys.
+ghostty_write_config() {
   local font="$1"
-  local size
-  size=$(calibrate_font_size "$font" "$(get_font_chosen_size "$font")")
+  local size="$2"
 
   mkdir -p "$GHOSTTY_CONFIG_DIR"
 
@@ -66,21 +67,28 @@ EOF
   ghostty_write_css "$font" "$size"
 }
 
+# Ghostty is configured on every platform it runs on.
+ghostty_available() {
+  return 0
+}
+
+# A file to read on first run, before any font has been applied.
+ghostty_init() {
+  [[ -f "$GHOSTTY_CONFIG_FILE" ]] || ghostty_write_config "monospace" 17
+}
+
+ghostty_set_font() {
+  local font="$1"
+  ghostty_write_config "$font" "$(calibrate_font_size "$font" "$(get_font_chosen_size "$font")")"
+}
+
 ghostty_set_size() {
   local size="$1"
   local font
   font=$(ghostty_get_font)
   [[ -z "$font" ]] && font="monospace"
 
-  mkdir -p "$GHOSTTY_CONFIG_DIR"
-
-  cat >"$GHOSTTY_CONFIG_FILE" <<EOF
-font-family = "${font}"
-font-size = ${size}
-window-title-font-family = "${font}"
-EOF
-
-  ghostty_write_css "$font" "$size"
+  ghostty_write_config "$font" "$size"
   ghostty_reload
 }
 

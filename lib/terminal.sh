@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Terminal detection, context capture, and dispatcher
-# Supports: Ghostty, Kitty, Windows Terminal
+# Supports each terminal that FONT_TERMINAL_BACKENDS lists
 
 set -euo pipefail
 
@@ -17,30 +17,27 @@ source "$TERMINAL_LIB_DIR/terminals/kitty.sh"
 source "$TERMINAL_LIB_DIR/terminals/windows_terminal.sh"
 source "$TERMINAL_LIB_DIR/arch-apps.sh"
 
-# Initialize terminal config files if they don't exist
-# This prevents errors on first run after fresh install
-init_terminal_configs() {
-  # Ghostty config
-  if [[ ! -d "$GHOSTTY_CONFIG_DIR" ]]; then
-    mkdir -p "$GHOSTTY_CONFIG_DIR"
-  fi
-  if [[ ! -f "$GHOSTTY_CONFIG_FILE" ]]; then
-    cat >"$GHOSTTY_CONFIG_FILE" <<EOF
-font-family = "monospace"
-font-size = 17
-EOF
-  fi
+# Every terminal font configures, one entry each:
+#   prefix|variable|name|label
+# prefix names the backend's functions in lib/terminals/: <prefix>_get_font,
+# <prefix>_get_size, <prefix>_set_size, <prefix>_apply, <prefix>_init and
+# <prefix>_available. variable is set inside a window of that terminal, name is
+# what a person reads, and label is what `font apply` reports it applied.
+# Adding a terminal is one backend file and one entry here.
+FONT_TERMINAL_BACKENDS=(
+  "ghostty|GHOSTTY_RESOURCES_DIR|Ghostty|ghostty"
+  "kitty|KITTY_WINDOW_ID|Kitty|kitty"
+  "windows_terminal|WT_SESSION|Windows Terminal|windows-terminal"
+)
 
-  # Kitty config
-  if [[ ! -d "$KITTY_CONFIG_DIR" ]]; then
-    mkdir -p "$KITTY_CONFIG_DIR"
-  fi
-  if [[ ! -f "$KITTY_CONFIG_FILE" ]]; then
-    cat >"$KITTY_CONFIG_FILE" <<EOF
-font_family monospace
-font_size 17.0
-EOF
-  fi
+# Create each terminal's config with a default on first run, so a getter always
+# has a file to read.
+init_terminal_configs() {
+  local entry prefix
+  for entry in "${FONT_TERMINAL_BACKENDS[@]}"; do
+    prefix="${entry%%|*}"
+    "${prefix}_init"
+  done
 
   # Arch-specific apps (waybar, hyprlock, dunst)
   init_arch_configs
@@ -49,25 +46,42 @@ EOF
 # Run initialization at module load time (same pattern as storage.sh)
 init_terminal_configs
 
+# The prefix of the terminal this shell runs in, or "unknown".
 detect_terminal() {
-  if [[ -n "${GHOSTTY_RESOURCES_DIR:-}" ]]; then
-    echo "ghostty"
-  elif [[ -n "${KITTY_WINDOW_ID:-}" ]]; then
-    echo "kitty"
-  elif [[ -n "${WT_SESSION:-}" ]]; then
-    echo "windows_terminal"
-  else
-    echo "unknown"
-  fi
+  local entry prefix variable rest
+  for entry in "${FONT_TERMINAL_BACKENDS[@]}"; do
+    IFS='|' read -r prefix variable rest <<<"$entry"
+    if [[ -n "${!variable:-}" ]]; then
+      echo "$prefix"
+      return 0
+    fi
+  done
+  echo "unknown"
 }
 
 # What a command acting on this terminal's font says when detect_terminal
 # returns unknown. Over ssh, or in a tmux server started elsewhere, the
 # variable is often what is missing, so the message names each one.
 terminal_unknown_error() {
+  local entry prefix variable name rest
   echo "Error: font cannot tell which terminal this is." >&2
-  echo "It knows Ghostty (GHOSTTY_RESOURCES_DIR), Kitty (KITTY_WINDOW_ID) and" >&2
-  echo "Windows Terminal (WT_SESSION), and none of those variables is set here." >&2
+  echo "It knows these, and none of their variables is set here:" >&2
+  for entry in "${FONT_TERMINAL_BACKENDS[@]}"; do
+    IFS='|' read -r prefix variable name rest <<<"$entry"
+    echo "  $name ($variable)" >&2
+  done
+}
+
+# Runs <prefix>_<action> for the terminal this shell runs in, or prints
+# "Unknown" when it runs in none of them.
+_terminal_detected_call() {
+  local action="$1" terminal
+  terminal=$(detect_terminal)
+  if [[ "$terminal" == "unknown" ]]; then
+    echo "Unknown"
+  else
+    "${terminal}_${action}"
+  fi
 }
 
 detect_tmux() {
@@ -108,43 +122,11 @@ get_screen_resolution() {
 }
 
 get_current_font() {
-  local terminal
-  terminal=$(detect_terminal)
-
-  case "$terminal" in
-    ghostty)
-      ghostty_get_font
-      ;;
-    kitty)
-      kitty_get_font
-      ;;
-    windows_terminal)
-      windows_terminal_get_font
-      ;;
-    *)
-      echo "Unknown"
-      ;;
-  esac
+  _terminal_detected_call get_font
 }
 
 get_current_font_size() {
-  local terminal
-  terminal=$(detect_terminal)
-
-  case "$terminal" in
-    ghostty)
-      ghostty_get_size
-      ;;
-    kitty)
-      kitty_get_size
-      ;;
-    windows_terminal)
-      windows_terminal_get_size
-      ;;
-    *)
-      echo "Unknown"
-      ;;
-  esac
+  _terminal_detected_call get_size
 }
 
 # This machine's default terminal size, for a font never sized here. Each screen
@@ -225,14 +207,18 @@ terminal_apply_font() {
 
   local applied=()
 
-  # Always update all terminal configs for consistency across terminals
-  ghostty_apply "$font" 2>/dev/null && applied+=("ghostty")
-  kitty_apply "$font" 2>/dev/null && applied+=("kitty")
-
-  # Windows Terminal only on WSL
-  if [[ "$platform" == "wsl" ]]; then
-    windows_terminal_apply "$font" 2>/dev/null && applied+=("windows-terminal")
-  fi
+  # Every terminal this platform has is written, whichever one is running, so
+  # each opens in the same font.
+  local entry prefix variable name label
+  for entry in "${FONT_TERMINAL_BACKENDS[@]}"; do
+    IFS='|' read -r prefix variable name label <<<"$entry"
+    "${prefix}_available" || continue
+    if "${prefix}_apply" "$font" 2>/dev/null; then
+      applied+=("$label")
+    else
+      echo "Warning: could not write $name's font config" >&2
+    fi
+  done
 
   # Arch-specific apps (uses include/source pattern to avoid modifying tracked dotfiles)
   if [[ "$platform" == "archlinux" ]]; then
@@ -274,14 +260,15 @@ change_font_size() {
 
   [[ -n "$font" ]] || set_terminal_base_size "$new_size"
 
-  ghostty_set_size "$(calibrate_font_size "$(ghostty_get_font)" "$new_size")" 2>/dev/null || true
-  kitty_set_size "$(calibrate_font_size "$(kitty_get_font)" "$new_size")" 2>/dev/null || true
-
-  local platform
-  platform=$(detect_platform 2>/dev/null || echo "unknown")
-  if [[ "$platform" == "wsl" ]]; then
-    windows_terminal_set_size "$(calibrate_font_size "$(windows_terminal_get_font)" "$new_size")" 2>/dev/null || true
-  fi
+  local entry prefix variable name rest shown
+  for entry in "${FONT_TERMINAL_BACKENDS[@]}"; do
+    IFS='|' read -r prefix variable name rest <<<"$entry"
+    "${prefix}_available" || continue
+    shown=$("${prefix}_get_font" 2>/dev/null) || true
+    if ! "${prefix}_set_size" "$(calibrate_font_size "$shown" "$new_size")" 2>/dev/null; then
+      echo "Warning: could not write $name's font size" >&2
+    fi
+  done
 
   # Logged after the write, so the row's terminal font_size is the new one.
   [[ -z "$font" ]] || log_action "size" "$font" "" "" "$new_size"

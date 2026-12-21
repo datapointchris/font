@@ -21,10 +21,11 @@ kitty_get_size() {
   fi
 }
 
-kitty_set_font() {
+# The one writer of the file. Setting the font, setting the size and the
+# first-run default all go through it.
+kitty_write_config() {
   local font="$1"
-  local size
-  size=$(calibrate_font_size "$font" "$(get_font_chosen_size "$font")")
+  local size="$2"
 
   mkdir -p "$KITTY_CONFIG_DIR"
 
@@ -34,18 +35,28 @@ font_size ${size}
 EOF
 }
 
+# Kitty is configured on every platform it runs on.
+kitty_available() {
+  return 0
+}
+
+# A file to read on first run, before any font has been applied.
+kitty_init() {
+  [[ -f "$KITTY_CONFIG_FILE" ]] || kitty_write_config "monospace" 17
+}
+
+kitty_set_font() {
+  local font="$1"
+  kitty_write_config "$font" "$(calibrate_font_size "$font" "$(get_font_chosen_size "$font")")"
+}
+
 kitty_set_size() {
   local size="$1"
   local font
   font=$(kitty_get_font)
   [[ -z "$font" ]] && font="monospace"
 
-  mkdir -p "$KITTY_CONFIG_DIR"
-
-  cat >"$KITTY_CONFIG_FILE" <<EOF
-font_family ${font}
-font_size ${size}
-EOF
+  kitty_write_config "$font" "$size"
 
   # Reload kitty config
   pkill -USR1 kitty 2>/dev/null || true
