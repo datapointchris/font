@@ -18,15 +18,15 @@ A union merge cannot express a deletion. Every machine may assert every row, so 
 
 Each machine writes only `history-<machine>.jsonl`. `_sync_merge_histories` takes every other machine's file as authoritative and keeps only this machine's rows from the local file, so removing a row you wrote is an ordinary edit no peer can undo. The machine normalizer runs on both sides, because ownership is decided by `.machine` and older records spell it in the legacy `platform-Host` form, such as `macos-Laptop` for a machine whose current records say `laptop`.
 
-The pre-split `history.jsonl` is left in the Gist and never read: a machine on an older release still writes the whole merged set there, and its rows arrive under the new name the first time it pushes after updating. `scripts/split-gist-history.sh` is the one-time split, and it seeds *every* machine's file rather than only the one it runs on — an unseeded machine would vanish from the others' rankings until it updated.
+The Gist's merged `history.jsonl` stays in place and is never read. A machine on a release without per-machine files writes the whole merged set there, and its rows arrive in its own file the first time it pushes after updating. `scripts/split-gist-history.sh` is the one-time split, and it seeds *every* machine's file rather than only the one it runs on — an unseeded machine would vanish from the others' rankings until it updated.
 
 The local `history.jsonl` does not change shape. It stays one merged file and `lib/storage.sh` never learns the Gist holds more than one.
 
 ## A value that starts with a dash is read as a flag
 
-Three places got this wrong at once, and one help request tripped all three.
+A font name, a config value and a rating message can each start with a dash, and each of the three places below reads one.
 
-- **Never `| xargs` to trim.** With no command `xargs` runs `echo`, so a ghostty `font-family` of `--help` reads back as `Usage: echo [SHORT-OPTION]... [STRING]...`, and that string was written into history as a font name. It also strips quotes and fails on an unmatched one. `font_trim` in `lib/lib.sh` is the replacement, and `lib/terminal.sh` sources `lib.sh` to get it. The surviving `wc -l | xargs` calls trim a count and are safe.
+- **Never `| xargs` to trim.** With no command `xargs` runs `echo`, so a ghostty `font-family` of `--help` reads back as `Usage: echo [SHORT-OPTION]... [STRING]...`, and the rating verbs would record that string as a font name. It also strips quotes and fails on an unmatched one. `font_trim` in `lib/lib.sh` trims instead, and `lib/terminal.sh` sources `lib.sh` to get it. The surviving `wc -l | xargs` calls trim a count and are safe.
 - **`grep -F -- "$pattern"`.** Without the separator `grep -Fxq --help` prints grep's help and exits 0 on GNU grep, so `font apply --help` validated and applied a font named `--help`.
 - **Every verb answers `--help` before dispatch.** The rating verbs read their message as `"$*"`, so the flag became the reason and `font reject --help` hid a real font.
 

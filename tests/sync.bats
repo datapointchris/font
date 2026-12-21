@@ -106,8 +106,8 @@ $(record 2025-01-01T00:00:00Z laptop "Iosevka" apply)"
   assert_line --index 1 --partial '2025-01-05'
 }
 
-@test "the pre-split history.jsonl is not one of the per-machine files" {
-  # A machine on an older release still writes the whole merged set to that name.
+@test "the merged history.jsonl is not one of the per-machine files" {
+  # That name holds every machine's rows merged.
   gh() { printf '%s\n' history.jsonl history-archlinux.jsonl history-laptop.jsonl; }
 
   run _sync_remote_files 0123abcd

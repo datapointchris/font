@@ -93,9 +93,9 @@ _sync_history_filename() {
   echo "history-$(get_machine_id).jsonl"
 }
 
-# The per-machine files, which is deliberately not the pre-split "history.jsonl".
-# A machine on an older release still writes the whole merged set to that name —
-# reading it back would restore the union this replaces.
+# The per-machine files, and never the gist's "history.jsonl". That name holds
+# every machine's rows merged, so reading it would re-assert rows another
+# machine deleted.
 #
 # Fails when the gist cannot be read, so an unreachable gist is never mistaken
 # for one that holds no machine's file yet.

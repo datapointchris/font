@@ -17,9 +17,9 @@ FONT_APP_DIR="$(cd "$FONT_LIB_DIR/.." && pwd)"
 #
 # Never `| xargs` for this. With no command xargs runs `echo`, so a value
 # starting with a dash is read as echo's own flags: a ghostty font-family of
-# "--help" comes back as "Usage: echo [SHORT-OPTION]... [STRING]...", and that
-# string was written into history as a font name. xargs also strips quotes and
-# backslashes and fails outright on an unmatched quote, so a font file path
+# "--help" comes back as "Usage: echo [SHORT-OPTION]... [STRING]...", and the
+# rating verbs would record that string as a font name. xargs also strips quotes
+# and backslashes and fails outright on an unmatched quote, so a font file path
 # containing one takes the lookup down.
 font_trim() {
   local value="$*"

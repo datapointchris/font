@@ -2,13 +2,11 @@
 # Values that start with a dash, and the commands that read them as their own
 # flags.
 #
-# Three places got this wrong at once, and one help request tripped all three:
-# `font apply --help` passed a `grep -Fxq "$2"` that read the flag as grep's,
-# applied a font named "--help", and wrote it into the ghostty config. The
-# getters trimmed that config value with a bare `xargs`, which is `xargs echo`,
-# so the current font read back as "Usage: echo [SHORT-OPTION]... [STRING]...".
-# The rating verbs then recorded that string as a font name, with "--help" as
-# the reason, and the reject hid a real font.
+# A `grep -Fxq "$2"` reads a dash-leading name as its own flag, so `font apply
+# --help` would validate and apply a font named "--help". A bare `xargs` trim is
+# `xargs echo`, so that config value would read back as "Usage: echo
+# [SHORT-OPTION]... [STRING]...", and the rating verbs would record it as a font
+# name.
 
 load "$HOME/.local/lib/bats-support/load.bash"
 load "$HOME/.local/lib/bats-assert/load.bash"
