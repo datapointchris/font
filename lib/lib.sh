@@ -157,19 +157,6 @@ format_relative() {
   fi
 }
 
-# YYYY-MM for the month N months before the current one. Anchored to the first
-# of the month so day-of-month overflow can't skip a month. Handles both BSD
-# (macOS) and GNU date.
-_month_key_offset() {
-  local n="$1"
-
-  if date -v1d +%Y-%m >/dev/null 2>&1; then
-    date -v1d -v-"${n}"m +%Y-%m
-  else
-    date -d "$(date +%Y-%m-01) -${n} month" +%Y-%m
-  fi
-}
-
 # Render a trailing-12-month usage sparkline from a {YYYY-MM: seconds} map.
 # Prints nothing when the map has no usage. $2 is an optional line prefix.
 _render_sparkline() {
@@ -177,13 +164,19 @@ _render_sparkline() {
   local prefix="${2:-usage }"
   local months=12
 
-  local -a values=()
-  local i m val
-  for ((i = months - 1; i >= 0; i--)); do
-    m=$(_month_key_offset "$i")
-    val=$(echo "$map" | jq -r --arg m "$m" '.[$m] // 0')
-    values+=("$val")
+  # The YYYY-MM keys come from a count of whole months, so no day of the month
+  # can skip one, and BSD and GNU date need no separate arithmetic.
+  local year month month_count i key keys=""
+  IFS=- read -r year month < <(date +%Y-%m)
+  month_count=$((year * 12 + 10#$month - 1))
+  for ((i = month_count - months + 1; i <= month_count; i++)); do
+    printf -v key '%04d-%02d' $((i / 12)) $((i % 12 + 1))
+    keys+=" $key"
   done
+
+  local -a values
+  read -r -a values < <(jq -r --arg keys "${keys# }" \
+    '[.[$keys | split(" ")[]] | . // 0] | join(" ")' <<<"$map")
 
   local max=0 total=0 v
   for v in "${values[@]}"; do
@@ -249,11 +242,9 @@ _render_font_about() {
   [[ -z "$font_info" || "$font_info" == "{}" ]] && return 0
 
   local description known_for creator year url
-  description=$(echo "$font_info" | jq -r '.description // empty')
-  known_for=$(echo "$font_info" | jq -r '.known_for // empty')
-  creator=$(echo "$font_info" | jq -r '.creator // empty')
-  year=$(echo "$font_info" | jq -r '.year // empty')
-  url=$(echo "$font_info" | jq -r '.url // empty')
+  IFS=$'\x1f' read -r description known_for creator year url < <(
+    jq -r '[.description, .known_for, .creator, .year, .url] | join("\u001f")' <<<"$font_info"
+  )
 
   [[ -z "$description" ]] && return 0
 
@@ -308,6 +299,9 @@ _render_font_history() {
 
 # Render the stats footer. Shown last: the numbers read better as a summary
 # after the description and history have set context.
+#
+# One jq reads each object's fields, joined on the ASCII unit separator. read
+# folds a run of tabs into one, so an empty field would shift those after it.
 _render_font_stat_footer() {
   local font="$1" format="$2"
 
@@ -317,13 +311,11 @@ _render_font_stat_footer() {
   stats=$(get_font_stats "$font" 2>/dev/null)
   [[ -z "$stats" || "$stats" == "null" ]] && return 0
 
-  local score likes dislikes notes applies platforms
-  score=$(echo "$stats" | jq -r '.score // 0')
-  likes=$(echo "$stats" | jq -r '.likes // 0')
-  dislikes=$(echo "$stats" | jq -r '.dislikes // 0')
-  notes=$(echo "$stats" | jq -r '.notes // 0')
-  applies=$(echo "$stats" | jq -r '.applies // 0')
-  platforms=$(echo "$stats" | jq -r '.platforms | join(", ") // "none"')
+  local score likes dislikes notes applies platforms machines
+  IFS=$'\x1f' read -r score likes dislikes notes applies platforms machines < <(
+    jq -r '[.score, .likes, .dislikes, .notes, .applies,
+      (.platforms | join(", ")), (.machines | join(", "))] | join("\u001f")' <<<"$stats"
+  )
 
   # Usage detail: seconds, sessions, average session, recency.
   local usage_seconds sessions avg_seconds seconds_since
@@ -335,10 +327,9 @@ _render_font_stat_footer() {
     local usage_stats
     usage_stats=$(get_font_usage_stats "$font" 2>/dev/null)
     if [[ -n "$usage_stats" ]]; then
-      usage_seconds=$(echo "$usage_stats" | jq -r '.usage_seconds // 0')
-      sessions=$(echo "$usage_stats" | jq -r '.sessions // 0')
-      avg_seconds=$(echo "$usage_stats" | jq -r '.avg_seconds // 0')
-      seconds_since=$(echo "$usage_stats" | jq -r '.seconds_since // empty')
+      IFS=$'\x1f' read -r usage_seconds sessions avg_seconds seconds_since < <(
+        jq -r '[.usage_seconds, .sessions, .avg_seconds, .seconds_since] | join("\u001f")' <<<"$usage_stats"
+      )
     fi
   fi
 
@@ -353,9 +344,9 @@ _render_font_stat_footer() {
     local positions
     positions=$(get_font_rank_positions "$font" 2>/dev/null)
     if [[ -n "$positions" ]]; then
-      likes_pos=$(echo "$positions" | jq -r '.likes_pos // empty')
-      hours_pos=$(echo "$positions" | jq -r '.hours_pos // empty')
-      rank_total=$(echo "$positions" | jq -r '.total // empty')
+      IFS=$'\x1f' read -r likes_pos hours_pos rank_total < <(
+        jq -r '[.likes_pos, .hours_pos, .total] | join("\u001f")' <<<"$positions"
+      )
     fi
   fi
 
@@ -365,9 +356,9 @@ _render_font_stat_footer() {
     local ctx_mode
     ctx_mode=$(get_font_context_mode "$font" 2>/dev/null)
     if [[ -n "$ctx_mode" ]]; then
-      ctx_machine=$(echo "$ctx_mode" | jq -r '.machine // empty')
-      ctx_terminal=$(echo "$ctx_mode" | jq -r '.terminal // empty')
-      ctx_size=$(echo "$ctx_mode" | jq -r '.size // empty')
+      IFS=$'\x1f' read -r ctx_machine ctx_terminal ctx_size < <(
+        jq -r '[.machine, .terminal, .size] | join("\u001f")' <<<"$ctx_mode"
+      )
     fi
   fi
 
@@ -392,8 +383,6 @@ _render_font_stat_footer() {
     printf "  Notes: %d\n" "$notes"
     printf "  Times applied: %d\n" "$applies"
     printf "  Platforms: %s\n" "$platforms"
-    local machines
-    machines=$(echo "$stats" | jq -r '.machines | join(", ") // "unknown"')
     printf "  Machines: %s\n" "$machines"
 
     if type -t get_last_terminal_context &>/dev/null; then
@@ -401,12 +390,10 @@ _render_font_stat_footer() {
       ctx=$(get_last_terminal_context "$font" 2>/dev/null)
       if [[ -n "$ctx" && "$ctx" != "{}" && "$ctx" != "null" ]]; then
         local terminal in_tmux cols rows resolution font_size
-        terminal=$(echo "$ctx" | jq -r '.terminal // "unknown"')
-        in_tmux=$(echo "$ctx" | jq -r '.in_tmux // "unknown"')
-        cols=$(echo "$ctx" | jq -r '.cols // "unknown"')
-        rows=$(echo "$ctx" | jq -r '.rows // "unknown"')
-        resolution=$(echo "$ctx" | jq -r '.resolution // "unknown"')
-        font_size=$(echo "$ctx" | jq -r '.font_size // "unknown"')
+        IFS=$'\x1f' read -r terminal in_tmux cols rows resolution font_size < <(
+          jq -r '[.terminal, .in_tmux, .cols, .rows, .resolution, .font_size]
+            | map(. // "unknown") | join("\u001f")' <<<"$ctx"
+        )
 
         echo ""
         echo "Last Session:"

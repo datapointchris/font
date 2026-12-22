@@ -705,10 +705,10 @@ _rank_bar() {
   [[ $filled -gt $width ]] && filled=$width
   local empty=$((width - filled))
 
-  local filled_part="" empty_part=""
-  [[ $filled -gt 0 ]] && filled_part=$(printf '█%.0s' $(seq 1 "$filled"))
-  [[ $empty -gt 0 ]] && empty_part=$(printf '░%.0s' $(seq 1 "$empty"))
-  printf '%b%s%b%s' "$color" "$filled_part" "$COLOR_RESET" "$empty_part"
+  local filled_part empty_part
+  printf -v filled_part '%*s' "$filled" ''
+  printf -v empty_part '%*s' "$empty" ''
+  printf '%b%s%b%s' "$color" "${filled_part// /█}" "$COLOR_RESET" "${empty_part// /░}"
 }
 
 # Render one ranking section (a labeled, sorted bar chart).
@@ -721,25 +721,21 @@ _render_rank_section() {
   # Each section lists the fonts in the position get_ranked_fonts gave them, and
   # scales its bars by the metric that position ranks on.
   local sorted max
+  sorted=$(echo "$rankings" | jq -r --arg position "${mode}_pos" '
+    sort_by(.[$position])[] | [.font, .score, .usage_seconds // 0] | join("\u001f")')
   if [[ "$mode" == "likes" ]]; then
-    sorted=$(echo "$rankings" | jq -c 'sort_by(.likes_pos) | .[]')
     max=$(echo "$rankings" | jq '[.[].score] | max // 0')
   else
-    sorted=$(echo "$rankings" | jq -c 'sort_by(.hours_pos) | .[]')
     max=$(echo "$rankings" | jq '[.[].usage_seconds] | max // 0')
   fi
 
   echo ""
   echo -e "${COLOR_BLUE}${title}${COLOR_RESET}"
 
-  local rank=0
-  while IFS= read -r line; do
-    [[ -z "$line" ]] && continue
+  local rank=0 font score usage_seconds
+  while IFS=$'\x1f' read -r font score usage_seconds; do
+    [[ -z "$font" ]] && continue
     rank=$((rank + 1))
-    local font score usage_seconds
-    font=$(echo "$line" | jq -r '.font')
-    score=$(echo "$line" | jq -r '.score')
-    usage_seconds=$(echo "$line" | jq -r '.usage_seconds // 0')
 
     if [[ ${#font} -gt $name_width ]]; then
       font="${font:0:$((name_width - 3))}..."
