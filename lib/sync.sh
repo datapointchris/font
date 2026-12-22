@@ -186,7 +186,10 @@ _sync_merge_histories() {
     fi
     # unique_by survives the split. A machine whose id drifts writes a second
     # file, and both then carry the same rows under one normalized name.
-  } | jq -s -c 'unique_by([.ts, .machine, .font, .action]) | sort_by(.ts) | .[]'
+    #
+    # Reversed first, because unique_by keeps the first row of each key. Two
+    # size-ups can land in one second, and the later one is the size on screen.
+  } | jq -s -c 'reverse | unique_by([.ts, .machine, .font, .action]) | sort_by(.ts) | .[]'
 }
 
 # Initialize sync - set up gist and do initial sync

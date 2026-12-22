@@ -214,7 +214,8 @@ each machine.
 ## `sync` — one history across machines, each machine writing only its own file
 
 Sync runs by itself once `font sync init` has run on the machine. Every logged action pushes in
-the background, and `change` and `info` pull before they open. `init` looks for a gist described as `font-preferences`, so a
+the background, and `change` and `info` pull before they open. An apply that the schedule makes
+pushes before its check ends. `init` looks for a gist described as `font-preferences`, so a
 second machine joins the first one's history rather than starting its own. The gist it creates is
 secret: unlisted, but readable by anyone holding its URL. Each record carries a hostname, a terminal
 and a screen resolution. `status` shows the gist id, the last sync and whether gh is signed in.

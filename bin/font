@@ -332,6 +332,7 @@ print_manual_reload_hint() {
 cmd_size_up() {
   local result
   if result=$(change_font_size 1); then
+    sync_after_action
     echo "Font size: $result"
     print_manual_reload_hint
   else
@@ -342,6 +343,7 @@ cmd_size_up() {
 cmd_size_down() {
   local result
   if result=$(change_font_size -1); then
+    sync_after_action
     echo "Font size: $result"
     print_manual_reload_hint
   else
