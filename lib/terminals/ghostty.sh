@@ -14,6 +14,8 @@
 GHOSTTY_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/fonts"
 GHOSTTY_CONFIG_FILE="$GHOSTTY_CONFIG_DIR/current.conf"
 GHOSTTY_CSS_FILE="$GHOSTTY_CONFIG_DIR/current.css"
+# The user's own config, which font reads and never writes.
+GHOSTTY_USER_CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config"
 
 ghostty_get_font() {
   if [[ -f "$GHOSTTY_CONFIG_FILE" ]]; then
@@ -72,9 +74,20 @@ ghostty_available() {
   return 0
 }
 
-# A file to read on first run, before any font has been applied.
+# The size the user's own config states, or 17. Ghostty keeps the last of several.
+ghostty_user_size() {
+  local size=""
+  if [[ -f "$GHOSTTY_USER_CONFIG_FILE" ]]; then
+    size=$(sed -nE 's/^[[:space:]]*font-size[[:space:]]*=[[:space:]]*"?([0-9]+(\.[0-9]+)?)"?[[:space:]]*$/\1/p' \
+      "$GHOSTTY_USER_CONFIG_FILE" | tail -1) || true
+  fi
+  printf '%s' "${size:-17}"
+}
+
+# A file to read on first run, before any font has been applied. It keeps the
+# user's own size, because the config's include line puts this file in effect.
 ghostty_init() {
-  [[ -f "$GHOSTTY_CONFIG_FILE" ]] || ghostty_write_config "monospace" 17
+  [[ -f "$GHOSTTY_CONFIG_FILE" ]] || ghostty_write_config "monospace" "$(ghostty_user_size)"
 }
 
 ghostty_set_font() {

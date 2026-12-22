@@ -76,8 +76,9 @@ which is `~/.local/share/fonts` when that variable is unset. On WSL it unpacks i
 user's font directory and registers each font with Windows.
 
 The include lines are the one edit your config needs. Any font command creates either file when it
-is missing, naming `monospace` at size 17. The leading `?` tells Ghostty that a missing file is not
-an error. Waybar, Hyprlock and dunst on Arch take their own lines, listed under `apply` below.
+is missing, naming `monospace` at the size `~/.config/ghostty/config` or `kitty.conf` states, or at
+17 when that file states none. The leading `?` tells Ghostty that a missing file is not an error.
+Waybar, Hyprlock and dunst on Arch take their own lines, listed under `apply` below.
 
 `apply` reloads Kitty, and Ghostty on Linux, so their open windows redraw in the new font. It
 restarts Waybar, and stops dunst so it reads the drop-in when it next starts. Waybar is restarted
@@ -122,8 +123,9 @@ as chosen.
 Digit height does not settle every font, so `size-up` and `size-down` move the size of the font on
 screen and remember it for that font. Every later apply of the font, by hand or by the schedule,
 draws it at that size. Until you size a font on this machine, font draws it at the machine's
-default. `terminal-size.json` holds that default. It starts as the size your terminal already had.
-Each choice is a `size` row in the history, and the row names its machine. It syncs with the rest,
+default. `terminal-size.json` holds that default. It starts as the size your terminal's own config
+states. When that config states none, it is 17, or 12 on Windows Terminal. font reads the main
+Ghostty or Kitty config only, and none of the files it includes. Each choice is a `size` row in the history, and the row names its machine. It syncs with the rest,
 and only the machine that wrote it reads it.
 
 Waybar's scale is the `-gtk-dpi` font writes beside the family. GTK applies it to `pt` sizes and

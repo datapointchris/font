@@ -28,6 +28,16 @@ ghostty_written_size() {
   font_trim "$(grep '^font-size' "$GHOSTTY_CONFIG_FILE" | cut -d= -f2)"
 }
 
+@test "the first run keeps the size each terminal's own config states, and records it as the default" {
+  rm "$GHOSTTY_CONFIG_FILE" "$KITTY_CONFIG_FILE"
+  printf 'font-size = 9\nfont-size = 13.5\n# font-size = 20\n' >"$XDG_CONFIG_HOME/ghostty/config"
+  printf 'font_size 11\ninclude fonts/current.conf\n' >"$XDG_CONFIG_HOME/kitty/kitty.conf"
+
+  init_terminal_configs
+  assert_equal "$(kitty_get_size)" 11
+  assert_equal "$(get_terminal_base_size)" 13.5
+}
+
 @test "a size-up stays with the font on screen, and other fonts keep the default" {
   ghostty_set_font "Half Height"
   assert_equal "$(ghostty_written_size)" 34

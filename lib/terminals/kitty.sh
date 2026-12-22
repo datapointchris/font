@@ -4,6 +4,8 @@
 
 KITTY_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/fonts"
 KITTY_CONFIG_FILE="$KITTY_CONFIG_DIR/current.conf"
+# The user's own config, which font reads and never writes.
+KITTY_USER_CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
 
 kitty_get_font() {
   if [[ -f "$KITTY_CONFIG_FILE" ]]; then
@@ -40,9 +42,20 @@ kitty_available() {
   return 0
 }
 
-# A file to read on first run, before any font has been applied.
+# The size the user's own kitty.conf states, or 17. Kitty keeps the last of several.
+kitty_user_size() {
+  local size=""
+  if [[ -f "$KITTY_USER_CONFIG_FILE" ]]; then
+    size=$(sed -nE 's/^[[:space:]]*font_size[[:space:]]+([0-9]+(\.[0-9]+)?)[[:space:]]*$/\1/p' \
+      "$KITTY_USER_CONFIG_FILE" | tail -1) || true
+  fi
+  printf '%s' "${size:-17}"
+}
+
+# A file to read on first run, before any font has been applied. It keeps the
+# user's own size, because the config's include line puts this file in effect.
 kitty_init() {
-  [[ -f "$KITTY_CONFIG_FILE" ]] || kitty_write_config "monospace" 17
+  [[ -f "$KITTY_CONFIG_FILE" ]] || kitty_write_config "monospace" "$(kitty_user_size)"
 }
 
 kitty_set_font() {
