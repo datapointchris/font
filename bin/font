@@ -1150,32 +1150,43 @@ _get_system_font_dir() {
   esac
 }
 
-_register_windows_font() {
-  local font_path="$1"
-  local font_filename="$2"
+# Registers font files in the current Windows user's registry. One PowerShell
+# takes them all, because starting it and loading System.Drawing costs far more
+# than registering a file.
+# Usage: _register_windows_fonts <font_dir> <file_name>...
+_register_windows_fonts() {
+  local font_dir="$1"
+  shift
 
-  local win_path
-  win_path=$(wslpath -w "$font_path" 2>/dev/null) || return 1
+  local win_dir
+  win_dir=$(wslpath -w "$font_dir" 2>/dev/null) || return 1
+
+  # PowerShell string literals, where a quote inside is written twice.
+  local quote="'" file_name file_names=""
+  for file_name in "$@"; do
+    file_names+=",'${file_name//$quote/$quote$quote}'"
+  done
 
   powershell.exe -NoProfile -Command "
     \$ErrorActionPreference = 'SilentlyContinue'
-    \$fontPath = '$win_path'
-    \$fontFileName = '$font_filename'
-    try {
-      Add-Type -AssemblyName System.Drawing
-      \$fc = New-Object System.Drawing.Text.PrivateFontCollection
-      \$fc.AddFontFile(\$fontPath)
-      \$fontFamily = \$fc.Families[0].Name
-      \$style = ''
-      if (\$fontFileName -match 'Bold' -and \$fontFileName -match 'Italic') { \$style = ' Bold Italic' }
-      elseif (\$fontFileName -match 'Bold') { \$style = ' Bold' }
-      elseif (\$fontFileName -match 'Italic') { \$style = ' Italic' }
-      \$fontName = \"\$fontFamily\$style (TrueType)\"
-    } catch {
-      \$fontName = [System.IO.Path]::GetFileNameWithoutExtension(\$fontFileName) + ' (TrueType)'
-    }
     \$regPath = 'HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'
-    Set-ItemProperty -Path \$regPath -Name \$fontName -Value \$fontPath
+    Add-Type -AssemblyName System.Drawing
+    foreach (\$fontFileName in ${file_names#,}) {
+      \$fontPath = [System.IO.Path]::Combine('${win_dir//$quote/$quote$quote}', \$fontFileName)
+      try {
+        \$fc = New-Object System.Drawing.Text.PrivateFontCollection
+        \$fc.AddFontFile(\$fontPath)
+        \$fontFamily = \$fc.Families[0].Name
+        \$style = ''
+        if (\$fontFileName -match 'Bold' -and \$fontFileName -match 'Italic') { \$style = ' Bold Italic' }
+        elseif (\$fontFileName -match 'Bold') { \$style = ' Bold' }
+        elseif (\$fontFileName -match 'Italic') { \$style = ' Italic' }
+        \$fontName = \"\$fontFamily\$style (TrueType)\"
+      } catch {
+        \$fontName = [System.IO.Path]::GetFileNameWithoutExtension(\$fontFileName) + ' (TrueType)'
+      }
+      Set-ItemProperty -Path \$regPath -Name \$fontName -Value \$fontPath
+    }
   " </dev/null 2>/dev/null || true
 }
 
@@ -1253,20 +1264,26 @@ install_fonts() {
   # Extract directly to font directory
   tar xf "$tmpdir/fonts.tar.xz" -C "$font_dir"
 
-  local count
-  count=$(tar tf "$tmpdir/fonts.tar.xz" | wc -l | xargs)
-  echo "Extracted $count font files."
+  local -a archive_files
+  mapfile -t archive_files < <(tar tf "$tmpdir/fonts.tar.xz")
+  echo "Extracted ${#archive_files[@]} font files."
 
   local platform
   platform=$(detect_platform)
 
-  # On WSL, register each font in Windows registry
+  # On WSL, register the archive's fonts in the Windows registry. The directory
+  # also holds fonts the user installed, and Windows registered those itself.
   if [[ "$platform" == "wsl" ]]; then
     echo "Registering fonts in Windows..."
-    for font_file in "$font_dir"/*.ttf "$font_dir"/*.otf; do
-      [[ -f "$font_file" ]] || continue
-      _register_windows_font "$font_file" "$(basename "$font_file")"
+    local archive_file
+    local -a font_files=()
+    for archive_file in "${archive_files[@]#./}"; do
+      case "$archive_file" in
+        */*) ;;
+        *.ttf | *.otf) font_files+=("$archive_file") ;;
+      esac
     done
+    _register_windows_fonts "$font_dir" "${font_files[@]}"
   fi
 
   # Refresh font cache (Linux/WSL only, macOS does it automatically)
