@@ -211,6 +211,9 @@ scheduled change.
 but used less than average, how many fonts you first tried each month, and the most-used font on
 each machine.
 
+`font rank` and `font stats` write color only to a terminal. `NO_COLOR` turns it off there too, and
+`FORCE_COLOR` keeps it in a pipe, for a pager such as `less -R`.
+
 ## `sync` — one history across machines, each machine writing only its own file
 
 Sync runs by itself once `font sync init` has run on the machine. Every logged action pushes in

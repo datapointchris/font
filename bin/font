@@ -29,6 +29,27 @@ if [[ -f "$BASHSELFUPDATE_LOAD" ]]; then
   source "$BASHSELFUPDATE_LOAD"
 fi
 
+# Whether to write color. NO_COLOR is the user's preference, so it wins.
+# FORCE_COLOR overrides only the terminal check, for a pager run with -R.
+color_enabled() {
+  [[ -n "${NO_COLOR:-}" ]] && return 1
+  [[ -n "${FORCE_COLOR:-}" ]] && return 0
+  [[ "${TERM:-}" == "dumb" ]] && return 1
+  [[ -t 1 ]]
+}
+
+# Set once, before any command runs. The bars are drawn inside $( ), where
+# stdout is never the terminal. Each is empty when color is off.
+COLOR_RESET="" COLOR_GOLD="" COLOR_BLUE="" COLOR_GREEN="" COLOR_RED="" COLOR_WHITE=""
+if color_enabled; then
+  COLOR_RESET='\033[0m'
+  COLOR_GOLD='\033[0;33m'
+  COLOR_BLUE='\033[0;34m'
+  COLOR_GREEN='\033[0;32m'
+  COLOR_RED='\033[0;31m'
+  COLOR_WHITE='\033[0;37m'
+fi
+
 # Get version from git tags (no VERSION file needed)
 get_version() {
   git -C "$FONT_APP_DIR" describe --tags --always 2>/dev/null || echo "dev"
@@ -662,7 +683,6 @@ PREVIEW_EOF
 # least one filled cell so nonzero values never render as an empty bar.
 _rank_bar() {
   local value="$1" max="$2" width="$3" color="$4"
-  local c_reset='\033[0m'
 
   local filled=0
   if [[ "$value" -gt 0 ]] && [[ "$max" -gt 0 ]]; then
@@ -675,7 +695,7 @@ _rank_bar() {
   local filled_part="" empty_part=""
   [[ $filled -gt 0 ]] && filled_part=$(printf '█%.0s' $(seq 1 "$filled"))
   [[ $empty -gt 0 ]] && empty_part=$(printf '░%.0s' $(seq 1 "$empty"))
-  printf '%b%s%b%s' "$color" "$filled_part" "$c_reset" "$empty_part"
+  printf '%b%s%b%s' "$color" "$filled_part" "$COLOR_RESET" "$empty_part"
 }
 
 # Render one ranking section (a labeled, sorted bar chart).
@@ -683,11 +703,6 @@ _rank_bar() {
 _render_rank_section() {
   local title="$1" rankings="$2" mode="$3" name_width="$4"
 
-  local c_reset='\033[0m'
-  local c_green='\033[0;32m'
-  local c_red='\033[0;31m'
-  local c_white='\033[0;37m'
-  local c_blue='\033[0;34m'
   local bar_width=10
 
   # Each section lists the fonts in the position get_ranked_fonts gave them, and
@@ -702,7 +717,7 @@ _render_rank_section() {
   fi
 
   echo ""
-  echo -e "${c_blue}${title}${c_reset}"
+  echo -e "${COLOR_BLUE}${title}${COLOR_RESET}"
 
   local rank=0
   while IFS= read -r line; do
@@ -719,16 +734,16 @@ _render_rank_section() {
 
     local metric bar
     if [[ "$mode" == "likes" ]]; then
-      local score_color="$c_white"
-      [[ $score -gt 0 ]] && score_color="$c_green"
-      [[ $score -lt 0 ]] && score_color="$c_red"
-      metric=$(printf "${score_color}%+3d${c_reset}" "$score")
-      bar=$(_rank_bar "$score" "$max" "$bar_width" "$c_green")
+      local score_color="$COLOR_WHITE"
+      [[ $score -gt 0 ]] && score_color="$COLOR_GREEN"
+      [[ $score -lt 0 ]] && score_color="$COLOR_RED"
+      metric=$(printf "${score_color}%+3d${COLOR_RESET}" "$score")
+      bar=$(_rank_bar "$score" "$max" "$bar_width" "$COLOR_GREEN")
     else
       local usage_time="-"
       [[ "$usage_seconds" -gt 0 ]] && usage_time=$(format_duration "$usage_seconds")
       metric=$(printf "%8s" "$usage_time")
-      bar=$(_rank_bar "$usage_seconds" "$max" "$bar_width" "$c_green")
+      bar=$(_rank_bar "$usage_seconds" "$max" "$bar_width" "$COLOR_GREEN")
     fi
 
     printf "%2d. %-${name_width}s  %b  %b\n" "$rank" "$font" "$metric" "$bar"
@@ -750,10 +765,8 @@ _render_turns_section() {
     | @tsv')
   [[ -z "$rows" ]] && return 0
 
-  local c_reset='\033[0m'
-  local c_blue='\033[0;34m'
   echo ""
-  echo -e "${c_blue}SCHEDULED TURNS${c_reset}"
+  echo -e "${COLOR_BLUE}SCHEDULED TURNS${COLOR_RESET}"
 
   local rank=0 font kept turns switched median
   while IFS=$'\t' read -r font kept turns switched median; do
@@ -778,16 +791,13 @@ show_rankings() {
     return
   fi
 
-  local c_reset='\033[0m'
-  local c_gold='\033[0;33m'
-
   # Shared name width (capped at 35) so both sections align.
   local name_width
   name_width=$(echo "$rankings" | jq '[.[].font | length] | max')
   [[ $name_width -gt 35 ]] && name_width=35
 
   echo ""
-  echo -e "${c_gold}Font Rankings${c_reset}"
+  echo -e "${COLOR_GOLD}Font Rankings${COLOR_RESET}"
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
   _render_rank_section "BY LIKES" "$rankings" likes "$name_width"
@@ -805,11 +815,6 @@ show_stats() {
     return
   fi
 
-  local c_reset='\033[0m'
-  local c_gold='\033[0;33m'
-  local c_blue='\033[0;34m'
-  local c_green='\033[0;32m'
-
   local fonts_tried span_days total_usage liked rejected applies
   fonts_tried=$(echo "$overview" | jq -r '.fonts_tried')
   span_days=$(echo "$overview" | jq -r '.span_days')
@@ -819,7 +824,7 @@ show_stats() {
   applies=$(echo "$overview" | jq -r '.total_applies')
 
   echo ""
-  echo -e "${c_gold}Font Stats${c_reset}"
+  echo -e "${COLOR_GOLD}Font Stats${COLOR_RESET}"
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   echo ""
   printf "Tested %d fonts over %d days · %s total\n" \
@@ -833,7 +838,7 @@ show_stats() {
   lnu=$(echo "$divergence" | jq '.liked_not_used | length')
   if [[ "$unl" -gt 0 || "$lnu" -gt 0 ]]; then
     echo ""
-    echo -e "${c_blue}Revealed ≠ stated${c_reset}"
+    echo -e "${COLOR_BLUE}Revealed ≠ stated${COLOR_RESET}"
     if [[ "$unl" -gt 0 ]]; then
       echo "  Used a lot but never rated:"
       while IFS=$'\t' read -r font usage; do
@@ -853,11 +858,11 @@ show_stats() {
   discovery=$(get_stats_discovery)
   if [[ "$(echo "$discovery" | jq 'length')" -gt 0 ]]; then
     echo ""
-    echo -e "${c_blue}Discovery (new fonts tried per month)${c_reset}"
+    echo -e "${COLOR_BLUE}Discovery (new fonts tried per month)${COLOR_RESET}"
     local max_count
     max_count=$(echo "$discovery" | jq '[.[].count] | max')
     while IFS=$'\t' read -r month count; do
-      printf "  %s  %b  %d\n" "$month" "$(_rank_bar "$count" "$max_count" 10 "$c_green")" "$count"
+      printf "  %s  %b  %d\n" "$month" "$(_rank_bar "$count" "$max_count" 10 "$COLOR_GREEN")" "$count"
     done < <(echo "$discovery" | jq -r '.[] | "\(.month)\t\(.count)"')
   fi
 
@@ -866,7 +871,7 @@ show_stats() {
   favorites=$(get_stats_machine_favorites)
   if [[ "$(echo "$favorites" | jq 'length')" -gt 0 ]]; then
     echo ""
-    echo -e "${c_blue}Favorite by machine${c_reset}"
+    echo -e "${COLOR_BLUE}Favorite by machine${COLOR_RESET}"
     local mw
     mw=$(echo "$favorites" | jq -r '[.[].machine | length] | max')
     while IFS=$'\t' read -r machine font usage; do
