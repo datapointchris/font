@@ -99,32 +99,46 @@ _sync_history_filename() {
   echo "history-$(get_machine_id).jsonl"
 }
 
-# The per-machine files, and never the gist's "history.jsonl". That name holds
-# every machine's rows merged, so reading it would re-assert rows another
-# machine deleted.
+# The whole gist as the API's JSON. One response holds every file's name and
+# content, so a sync reads it once and answers each question from it.
 #
 # Fails when the gist cannot be read, so an unreachable gist is never mistaken
 # for one that holds no machine's file yet.
-_sync_remote_files() {
+_sync_read_gist() {
   local gist_id="$1"
-  local listing
+  local gist
 
-  if ! listing=$(font_gh gist view "$gist_id" --files 2>/dev/null); then
+  if ! gist=$(font_gh api "gists/$gist_id" 2>/dev/null); then
     echo "Error: could not read gist $gist_id. 'font sync status' checks gh." >&2
     return 1
   fi
-
-  grep -E '^history-.+\.jsonl$' <<<"$listing" || true
+  printf '%s\n' "$gist"
 }
 
-_sync_fetch_file() {
-  local gist_id="$1"
-  local filename="$2"
+# Every other machine's rows, out of the per-machine files and never the gist's
+# "history.jsonl". That name holds every machine's rows merged, so reading it
+# would re-assert rows another machine deleted.
+#
+# The API cuts a large file short and marks it truncated, and its raw_url holds
+# the whole of it. Fails when any file cannot be read, because merging without
+# it would drop that machine's rows from the local history.
+#
+# Args: <gist_json> <own_filename>
+_sync_peer_records() {
+  local gist="$1" own_file="$2"
+  local peers raw_urls raw_url
 
-  if ! font_gh gist view "$gist_id" --filename "$filename" --raw 2>/dev/null; then
-    echo "Error: could not read $filename from gist $gist_id" >&2
-    return 1
-  fi
+  peers=$(jq -c --arg own "$own_file" '
+    [.files[] | select(.filename != $own and (.filename | test("^history-.+\\.jsonl$")))]
+  ' <<<"$gist") || return 1
+  jq -r '.[] | select(.truncated | not) | .content' <<<"$peers" || return 1
+  raw_urls=$(jq -r '.[] | select(.truncated) | .raw_url' <<<"$peers") || return 1
+
+  while IFS= read -r raw_url; do
+    [[ -z "$raw_url" ]] && continue
+    font_gh api "$raw_url" 2>/dev/null || return 1
+    echo ""
+  done <<<"$raw_urls"
 }
 
 # This machine's rows, normalized and sorted — what its file in the gist holds.
@@ -258,25 +272,26 @@ sync_pull() {
     return 1
   fi
 
-  local machine_id own_file remote_files
-  machine_id=$(get_machine_id)
-  own_file=$(_sync_history_filename)
-  remote_files=$(_sync_remote_files "$gist_id") || return 1
+  local gist
+  gist=$(_sync_read_gist "$gist_id") || return 1
+  _sync_merge_gist "$gist_id" "$gist"
+}
+
+# Merges a gist already read into the local history.
+# Args: <gist_id> <gist_json>
+_sync_merge_gist() {
+  local gist_id="$1" gist="$2"
 
   # Every machine's file but this one's. This machine's rows come from local,
   # which is what lets a row written since the last push survive a pull.
-  #
-  # A file that cannot be fetched fails the whole pull. Merging without it
-  # would drop that machine's rows from the local history.
-  local remote_content="" filename content
-  while IFS= read -r filename; do
-    [[ -z "$filename" || "$filename" == "$own_file" ]] && continue
-    content=$(_sync_fetch_file "$gist_id" "$filename") || return 1
-    remote_content+="$content"$'\n'
-  done <<<"$remote_files"
+  local remote_content
+  if ! remote_content=$(_sync_peer_records "$gist" "$(_sync_history_filename)"); then
+    echo "Error: could not read every machine's file in gist $gist_id" >&2
+    return 1
+  fi
 
   local merged
-  if ! merged=$(_sync_merge_histories "$FONT_HISTORY_FILE" "$machine_id" "$remote_content"); then
+  if ! merged=$(_sync_merge_histories "$FONT_HISTORY_FILE" "$(get_machine_id)" "$remote_content"); then
     echo "Error: could not merge gist $gist_id into $FONT_HISTORY_FILE" >&2
     return 1
   fi
@@ -319,7 +334,9 @@ sync_push() {
     return 0
   fi
 
-  sync_pull || return 1
+  local gist
+  gist=$(_sync_read_gist "$gist_id") || return 1
+  _sync_merge_gist "$gist_id" "$gist" || return 1
 
   local own_file tmpdir slice
   own_file=$(_sync_history_filename)
@@ -332,16 +349,10 @@ sync_push() {
     return 0
   fi
 
-  local remote_files
-  if ! remote_files=$(_sync_remote_files "$gist_id"); then
-    rm -rf "$tmpdir"
-    return 1
-  fi
-
   # --filename replaces a file the gist already has; --add is the only way to
   # create one, and it names it after the local file's basename.
   local -a edit_args
-  if grep -qxF "$own_file" <<<"$remote_files"; then
+  if jq -e --arg own "$own_file" '.files | has($own)' <<<"$gist" >/dev/null; then
     edit_args=(--filename "$own_file" "$slice")
   else
     edit_args=(--add "$slice")

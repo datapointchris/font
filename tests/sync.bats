@@ -6,7 +6,7 @@
 # copy that still holds it. One writer per file makes a removal an ordinary edit.
 #
 # Nothing here reaches the network: _sync_merge_histories takes the remote files'
-# contents as a string, which is exactly what sync_pull assembles from them.
+# contents as a string, which is exactly what a sync assembles from them.
 
 load "$HOME/.local/lib/bats-support/load.bash"
 load "$HOME/.local/lib/bats-assert/load.bash"
@@ -106,14 +106,22 @@ $(record 2025-01-01T00:00:00Z laptop "Iosevka" apply)"
   assert_line --index 1 --partial '2025-01-05'
 }
 
-@test "the merged history.jsonl is not one of the per-machine files" {
-  # That name holds every machine's rows merged.
-  gh() { printf '%s\n' history.jsonl history-archlinux.jsonl history-laptop.jsonl; }
+@test "a pull reads each peer's file whole, and never the merged history.jsonl" {
+  # history.jsonl holds every machine's rows merged. The API cuts a large file
+  # short, so desktop's content here is half a row and its raw_url is the file.
+  gh() { [[ "$*" == "api https://raw/desktop" ]] && echo '{"from":"desktop"}'; }
 
-  run _sync_remote_files 0123abcd
+  run _sync_peer_records '{"files": {
+    "history.jsonl": {"filename": "history.jsonl", "content": "{\"from\":\"merged\"}"},
+    "history-archlinux.jsonl": {"filename": "history-archlinux.jsonl", "content": "{\"from\":\"own\"}"},
+    "history-desktop.jsonl": {"filename": "history-desktop.jsonl", "truncated": true,
+      "raw_url": "https://raw/desktop", "content": "{\"from\":"},
+    "history-laptop.jsonl": {"filename": "history-laptop.jsonl", "truncated": false,
+      "content": "{\"from\":\"laptop\"}"}
+  }}' history-archlinux.jsonl
   assert_success
-  assert_output "history-archlinux.jsonl
-history-laptop.jsonl"
+  assert_output '{"from":"laptop"}
+{"from":"desktop"}'
 }
 
 @test "a host named Linux-Box finds the rows it wrote among its own when it pushes" {
