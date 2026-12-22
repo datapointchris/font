@@ -109,6 +109,19 @@ Installing fonts and updating font
 EOF
 }
 
+# Whether commands_table has a row for a verb and the word after it. The word can
+# be a message somebody typed, so it is matched as literal text.
+#
+# Usage: names_subcommand <verb> <word>
+names_subcommand() {
+  local verb="$1" word="$2" row
+  [[ -n "$word" ]] || return 1
+  while IFS= read -r row; do
+    [[ "$row" == "  $verb $word "* ]] && return 0
+  done < <(commands_table)
+  return 1
+}
+
 # Prints the verbs a mistyped command was likely meant to be: any verb within
 # two edits of it, and any verb it is the start of. The verbs are read from
 # commands_table, so a verb added there is suggested with no second list.
@@ -1318,10 +1331,12 @@ main() {
   esac
   # A subverb answers it too. `font sync push --help` otherwise pushes, and
   # `font schedule run --help` runs the timer's check.
-  case "${1:-} ${3:-}" in
-    "sync --help" | "sync -h" | "schedule --help" | "schedule -h" | "current --help" | "current -h")
-      verb_usage "$1 $2"
-      exit 0
+  case "${3:-}" in
+    --help | -h)
+      if names_subcommand "$1" "$2"; then
+        verb_usage "$1 $2"
+        exit 0
+      fi
       ;;
   esac
 
@@ -1423,9 +1438,9 @@ main() {
       fi
       ;;
     sync)
-      case "${2:-}" in
-        init | status | push | pull | off | on) refuse_arguments "sync $2" "${@:3}" ;;
-      esac
+      if names_subcommand sync "${2:-}"; then
+        refuse_arguments "sync $2" "${@:3}"
+      fi
       case "${2:-}" in
         "") verb_usage sync ;;
         init)
@@ -1466,9 +1481,9 @@ main() {
       esac
       ;;
     schedule)
-      case "${2:-}" in
-        status | on | off | run) refuse_arguments "schedule $2" "${@:3}" ;;
-      esac
+      if names_subcommand schedule "${2:-}"; then
+        refuse_arguments "schedule $2" "${@:3}"
+      fi
       case "${2:-}" in
         "") verb_usage schedule ;;
         status) schedule_status ;;
