@@ -322,7 +322,9 @@ apply_font_cmd() {
 # An apply reloads kitty, and Ghostty on Linux, and Windows Terminal reloads its
 # settings itself. Ghostty on macOS is the one terminal font cannot reload.
 print_manual_reload_hint() {
-  [[ "$(detect_platform)" == "macos" ]] || return 0
+  if ghostty_can_reload; then
+    return 0
+  fi
   echo ""
   echo "Ghostty shows it after a config reload or in a new window."
 }

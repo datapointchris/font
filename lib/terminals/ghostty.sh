@@ -92,14 +92,19 @@ ghostty_set_size() {
   ghostty_reload
 }
 
+# Whether font can make an open Ghostty window redraw on this platform. macOS has
+# no session bus, so there Ghostty shows the font at its next config reload or in
+# a new window, and bin/font tells the user so when this fails.
+ghostty_can_reload() {
+  [[ "$(detect_platform)" != "macos" ]]
+}
+
 # Ghostty's GTK app exports a reload-config action on the session bus, and an
 # open window redraws in the new font when it runs. Calling the bus name of a
 # Ghostty that is not running would start one, hence the pgrep. SIGUSR2 also
 # reloads the GTK app, but it ends any Ghostty built without a handler for it.
-# macOS has no session bus, so there Ghostty shows the font at its next config
-# reload or in a new window.
 ghostty_reload() {
-  [[ "$(uname -s)" == "Linux" ]] || return 0
+  ghostty_can_reload || return 0
   pgrep -x ghostty >/dev/null 2>&1 || return 0
   command -v gdbus >/dev/null 2>&1 || return 0
   gdbus call --session --dest com.mitchellh.ghostty --object-path /com/mitchellh/ghostty \
