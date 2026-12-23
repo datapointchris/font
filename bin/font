@@ -165,7 +165,7 @@ examples_table() {
   font info                       # Pick any font and read its whole history
   font info "Hack Nerd Font"      # One font's whole history, from a script too
   font rank                       # Which fonts you like most and use longest
-  font stats                      # How evenly you spread your time across fonts
+  font stats                      # Where your ratings and your hours disagree
   font log                        # Every recorded action, and its file
   font list                       # Every curated family, whatever its state
   font list --status rejected     # Only the fonts taken out of rotation
