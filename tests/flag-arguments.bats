@@ -58,7 +58,6 @@ setup() {
   run ghostty_get_font
   assert_success
   assert_output "--help"
-  refute_output --partial "Usage: echo"
 }
 
 @test "kitty_get_font reads back a dash-leading family verbatim" {
@@ -68,7 +67,6 @@ setup() {
   run kitty_get_font
   assert_success
   assert_output "--help"
-  refute_output --partial "Usage: echo"
 }
 
 @test "font apply with a name that reads as one of grep's flags exits 2 and logs nothing" {
