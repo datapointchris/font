@@ -1150,6 +1150,19 @@ _get_system_font_dir() {
   esac
 }
 
+# Prints a value as a PowerShell single-quoted string. PowerShell ends one at the
+# ASCII quote and at U+2018, U+2019, U+201A and U+201B, and reads any of them
+# written twice as one. The four are spelled in UTF-8 bytes, so every locale
+# matches them.
+# Usage: _powershell_literal <value>
+_powershell_literal() {
+  local value="$1" quote
+  for quote in "'" $'\xe2\x80\x98' $'\xe2\x80\x99' $'\xe2\x80\x9a' $'\xe2\x80\x9b'; do
+    value=${value//"$quote"/"$quote$quote"}
+  done
+  printf "'%s'" "$value"
+}
+
 # Registers font files in the current Windows user's registry. One PowerShell
 # takes them all, because starting it and loading System.Drawing costs far more
 # than registering a file.
@@ -1161,10 +1174,9 @@ _register_windows_fonts() {
   local win_dir
   win_dir=$(wslpath -w "$font_dir" 2>/dev/null) || return 1
 
-  # PowerShell string literals, where a quote inside is written twice.
-  local quote="'" file_name file_names=""
+  local file_name file_names=""
   for file_name in "$@"; do
-    file_names+=",'${file_name//$quote/$quote$quote}'"
+    file_names+=",$(_powershell_literal "$file_name")"
   done
 
   powershell.exe -NoProfile -Command "
@@ -1172,7 +1184,7 @@ _register_windows_fonts() {
     \$regPath = 'HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'
     Add-Type -AssemblyName System.Drawing
     foreach (\$fontFileName in ${file_names#,}) {
-      \$fontPath = [System.IO.Path]::Combine('${win_dir//$quote/$quote$quote}', \$fontFileName)
+      \$fontPath = [System.IO.Path]::Combine($(_powershell_literal "$win_dir"), \$fontFileName)
       try {
         \$fc = New-Object System.Drawing.Text.PrivateFontCollection
         \$fc.AddFontFile(\$fontPath)
