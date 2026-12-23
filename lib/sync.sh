@@ -81,12 +81,20 @@ _sync_update_state() {
     >"$FONT_SYNC_STATE_FILE"
 }
 
-# Find existing gist by description
+# Prints the sync gist's id, or nothing when the account holds none.
+#
+# Fails when the gists cannot be listed, because sync_init creates a gist when
+# this prints nothing, and a second one would split the history. Every page is
+# read, so a gist older than the first page still counts. gh's own error reaches
+# stderr as the reason.
 _sync_find_gist() {
-  font_gh gist list --limit 100 2>/dev/null \
-    | grep -F "$FONT_GIST_DESCRIPTION" \
-    | head -1 \
-    | awk '{print $1}' || true
+  local ids
+  if ! ids=$(font_gh api --paginate "gists?per_page=100" \
+    --jq ".[] | select(.description == \"$FONT_GIST_DESCRIPTION\") | .id"); then
+    echo "Error: could not list your gists to look for $FONT_GIST_DESCRIPTION" >&2
+    return 1
+  fi
+  printf '%s\n' "${ids%%$'\n'*}"
 }
 
 # The gist holds one file per machine, and a machine writes only its own.
@@ -221,7 +229,7 @@ sync_init() {
 
   # Check for existing gist
   local gist_id
-  gist_id=$(_sync_find_gist)
+  gist_id=$(_sync_find_gist) || return 1
 
   if [[ -n "$gist_id" ]]; then
     echo "Found existing gist: $gist_id"
