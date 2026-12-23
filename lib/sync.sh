@@ -156,13 +156,18 @@ _sync_own_records() {
   get_history_raw | jq -c --arg me "$machine_id" 'select(.machine == $me)'
 }
 
-# Create new gist seeded with this machine's file
+# Create new gist seeded with this machine's file. Fails when the local history
+# cannot be read, so the gist never starts empty beside rows that exist.
 _sync_create_gist() {
   local tmpdir seed
   tmpdir=$(mktemp -d)
   seed="$tmpdir/$(_sync_history_filename)"
 
-  _sync_own_records "$(get_machine_id)" >"$seed"
+  if ! _sync_own_records "$(get_machine_id)" >"$seed"; then
+    rm -rf "$tmpdir"
+    echo "Error: could not read $FONT_HISTORY_FILE" >&2
+    return 1
+  fi
   [[ -s "$seed" ]] || echo "{}" >"$seed"
 
   local gist_url
@@ -184,34 +189,39 @@ _sync_create_gist() {
 # The machine normalizer runs on both sides. Ownership is decided by .machine, so
 # a legacy "macos-laptop" record would otherwise belong to no machine at all.
 #
+# Fails when either side does not parse. The caller writes the result over the
+# local history, so a side read as empty would delete its rows.
+#
 # Args: <local_file> <machine_id> [remote_content]
 _sync_merge_histories() {
   local local_file="$1"
   local machine_id="$2"
   local remote_content="${3:-}"
+  local own_rows="" peer_rows=""
 
-  {
-    if [[ -f "$local_file" ]]; then
-      jq -s -c --arg me "$machine_id" "
-        map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) |
-        map(select(.machine == \$me)) | .[]
-      " "$local_file"
-    fi
+  if [[ -f "$local_file" ]]; then
+    own_rows=$(jq -s -c --arg me "$machine_id" "
+      map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) |
+      map(select(.machine == \$me)) | .[]
+    " "$local_file") || return 1
+  fi
 
-    if [[ -n "$remote_content" ]]; then
-      printf '%s\n' "$remote_content" | jq -s -c --arg me "$machine_id" "
-        flatten |
-        map(select(. != null and . != {} and type == \"object\")) |
-        map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) |
-        map(select(.machine != \$me)) | .[]
-      "
-    fi
-    # unique_by survives the split. A machine whose id drifts writes a second
-    # file, and both then carry the same rows under one normalized name.
-    #
-    # Reversed first, because unique_by keeps the first row of each key. Two
-    # size-ups can land in one second, and the later one is the size on screen.
-  } | jq -s -c 'reverse | unique_by([.ts, .machine, .font, .action]) | sort_by(.ts) | .[]'
+  if [[ -n "$remote_content" ]]; then
+    peer_rows=$(jq -s -c --arg me "$machine_id" "
+      flatten |
+      map(select(. != null and . != {} and type == \"object\")) |
+      map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) |
+      map(select(.machine != \$me)) | .[]
+    " <<<"$remote_content") || return 1
+  fi
+
+  # unique_by survives the split. A machine whose id drifts writes a second
+  # file, and both then carry the same rows under one normalized name.
+  #
+  # Reversed first, because unique_by keeps the first row of each key. Two
+  # size-ups can land in one second, and the later one is the size on screen.
+  printf '%s\n' "$own_rows" "$peer_rows" \
+    | jq -s -c 'reverse | unique_by([.ts, .machine, .font, .action]) | sort_by(.ts) | .[]'
 }
 
 # Initialize sync - set up gist and do initial sync
@@ -247,7 +257,7 @@ sync_init() {
     fi
   else
     echo "Creating new gist..."
-    gist_id=$(_sync_create_gist)
+    gist_id=$(_sync_create_gist) || return 1
 
     if [[ -z "$gist_id" ]]; then
       echo "Error: Failed to create gist" >&2

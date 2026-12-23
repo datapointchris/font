@@ -106,6 +106,14 @@ $(record 2025-01-01T00:00:00Z laptop "Iosevka" apply)"
   assert_line --index 1 --partial '2025-01-05'
 }
 
+@test "a local history that does not parse fails the merge rather than losing its rows" {
+  add_history_record "2025-01-01T00:00:00Z" "Fira Code" apply "" archlinux
+  printf '{"ts":"2025-01-02T' >>"$FONT_HISTORY_FILE"
+
+  run _sync_merge_histories "$FONT_HISTORY_FILE" archlinux "$(record 2025-01-03T00:00:00Z laptop "Iosevka" apply)"
+  assert_failure
+}
+
 @test "a pull reads each peer's file whole, and never the merged history.jsonl" {
   # history.jsonl holds every machine's rows merged. The API cuts a large file
   # short, so desktop's content here is half a row and its raw_url is the file.
