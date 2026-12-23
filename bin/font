@@ -343,6 +343,14 @@ apply_font_cmd() {
     [[ "$trigger" == "schedule" ]] || sync_after_action
     echo ""
     echo "Applied to: $applied"
+    # The configs name the font whether or not it is here. A scheduled run skips
+    # the check, which can start a Windows program on WSL and has no reader.
+    if [[ "$trigger" != "schedule" ]] && ! font_is_installed "$font"; then
+      {
+        echo "! font did not find $font installed here, so terminals may show another font."
+        echo "  'font install' installs every curated font."
+      } >&2
+    fi
     print_manual_reload_hint
     if schedule_is_on; then
       schedule_next_change_line
@@ -1150,6 +1158,24 @@ _get_system_font_dir() {
   esac
 }
 
+# Whether this machine has a font family. Fontconfig answers where it exists.
+# Elsewhere, as on a Mac without it, a font file named for the family does. A
+# file may carry another name, so a no there means only that none was found.
+#
+# The directory is an argument because finding it on WSL starts a Windows
+# program, which a caller asking about many fonts does once.
+# Usage: font_is_installed <font> [font_dir]
+font_is_installed() {
+  local font="$1"
+  if command -v fc-list &>/dev/null; then
+    grep -Fq -- "$font" <<<"$(fc-list : family)"
+    return
+  fi
+
+  local font_dir="${2:-$(_get_system_font_dir)}" pattern="${font// /}"
+  compgen -G "$font_dir/$pattern*.ttf" >/dev/null || compgen -G "$font_dir/$pattern*.otf" >/dev/null
+}
+
 # Prints a value as a PowerShell single-quoted string. PowerShell ends one at the
 # ASCII quote and at U+2018, U+2019, U+201A and U+201B, and reads any of them
 # written twice as one. The four are spelled in UTF-8 bytes, so every locale
@@ -1221,16 +1247,7 @@ install_fonts() {
     echo ""
     local missing=0
     for font in "${curated_fonts[@]}"; do
-      # Check via fc-list (Linux) or file existence (macOS)
-      local found=false
-      if command -v fc-list &>/dev/null; then
-        fc-list : family | grep -Fq -- "$font" && found=true
-      else
-        # macOS: check for font files matching the family name (strip spaces)
-        local pattern="${font// /}"
-        ls "$font_dir"/"${pattern}"-*.ttf "$font_dir"/"${pattern}"-*.otf &>/dev/null && found=true
-      fi
-      if $found; then
+      if font_is_installed "$font" "$font_dir"; then
         echo "  ✓ $font"
       else
         echo "  ✗ $font (not installed)"

@@ -52,7 +52,8 @@ the interval. Set `NO_AUTO_UPDATE` or `FONT_NO_AUTO_UPDATE` to turn it off, and
 - `timeout` from GNU coreutils — ends a `gh` call that GitHub never answers. macOS has none of its own:
   `brew install coreutils`
 - `bashselfupdate` — `font update` and the daily notice; the installer installs it
-- fontconfig — `font install` refreshes the font cache on Linux and WSL
+- fontconfig — `font install` refreshes the font cache on Linux and WSL. `fc-list` also says which
+  families are installed. Without it, font looks for font files named for the family
 - `bat` *(optional)* — colorizes `font log`
 
 ## Starting from scratch
@@ -96,7 +97,8 @@ as an argument: `font apply <font>`, `font info <font>` or `font unreject <font>
 ## `apply`, `change`, `random`, `last` — one font written to every app at once, and logged
 
 `apply` takes a curated name. It refuses an unknown one and suggests a few curated names that
-contain it, and `font list` prints them all. `change` picks one in fzf.
+contain it, and `font list` prints them all. `change` picks one in fzf. A font that is not installed
+is still written to each config, and the command warns that terminals may show another one.
 
 Each apply writes every app below that is present, whichever terminal you typed it in:
 
