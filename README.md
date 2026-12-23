@@ -93,8 +93,8 @@ as an argument: `font apply <font>`, `font info <font>` or `font unreject <font>
 
 ## `apply`, `change`, `random`, `last` — one font written to every app at once, and logged
 
-`apply` takes a curated name, and an unknown one lists the curated names that contain it. `change`
-picks one in fzf.
+`apply` takes a curated name. It refuses an unknown one and suggests a few curated names that
+contain it, and `font list` prints them all. `change` picks one in fzf.
 
 Each apply writes every app below that is present, whichever terminal you typed it in:
 
