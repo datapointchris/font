@@ -301,9 +301,10 @@ spelling is read under the name the registry uses.
 
 The curated families and their metadata live in the checkout at `data/font-registry.json`: a
 description, creator, year, license and URL for each, and a `digit_height` for each family measured.
-Only families marked `managed` appear in `font list`, the pickers, the rankings and
-`font install --check`. `font list` prints them. After adding a family, install it and run
-`scripts/measure-digit-heights.py`. It reads the `0` glyph's outline from the file fontconfig
+Only families marked `managed` appear in `font list`, the `change` and `info` pickers, the rankings
+and `font install --check`. `font list` prints them. The `unreject` picker lists every rejected font,
+managed or not, because `reject` records whatever font the terminal shows. After adding a family,
+install it and run `scripts/measure-digit-heights.py`. It reads the `0` glyph's outline from the file fontconfig
 resolves for each family, and leaves a family this machine lacks as it was.
 
 `FONT_ENV=development` moves all of the state above into a gitignored `.dev-data/` inside the
