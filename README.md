@@ -291,7 +291,8 @@ username. WSL stops an idle distro once its last terminal closes, and the timer 
 ```text
 $XDG_STATE_HOME/font/  # ~/.local/state/font/ when XDG_STATE_HOME is unset
 ├── history.jsonl      # the action log, one JSON record per line, merged from every machine
-├── sync-state.json    # gist id, last sync time, whether sync is on
+├── sync-state.json    # gist id, and whether sync is on
+├── last-sync          # when this machine last synced
 ├── schedule.json      # the outcome of the last scheduled check
 └── terminal-size.json # this machine's default terminal size, for a font never sized here
 ```

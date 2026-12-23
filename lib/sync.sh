@@ -10,8 +10,12 @@ _SYNC_APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # decided. It is guarded, so bin/font sourcing it too is free.
 source "$_SYNC_APP_DIR/lib/storage.sh"
 
-# Sync state file (alongside history)
+# The gist id and whether sync is on. Only init, on and off write it. A push
+# runs in the background, so one that wrote here could undo a `font sync off`
+# typed while it ran.
 FONT_SYNC_STATE_FILE="$FONT_STATE_DIR/sync-state.json"
+# When this machine last synced, written by every pull and push.
+FONT_SYNC_TIME_FILE="$FONT_STATE_DIR/last-sync"
 FONT_GIST_DESCRIPTION="font-preferences"
 
 # The one door to GitHub. Every gh call in font goes through here, so a timeout,
@@ -63,22 +67,46 @@ _sync_get_gist_id() {
   fi
 }
 
-# Update sync state
-_sync_update_state() {
-  local gist_id="$1"
-  local enabled="${2:-true}"
+# Replaces a file whole. The content goes to a temp file beside it, which is then
+# renamed into place, so a reader never sees half of it and a failed write
+# leaves the old file. A link is followed, because the rename would replace it.
+#
+# Args: <file> <content>
+_sync_replace_file() {
+  local file="$1" content="$2" partial
+  if [[ -L "$file" ]]; then
+    file=$(readlink -f "$file") || return 1
+  fi
 
-  mkdir -p "$(dirname "$FONT_SYNC_STATE_FILE")"
+  partial=$(mktemp "$file.XXXXXX") || return 1
+  if ! printf '%s\n' "$content" >"$partial" || ! mv -f "$partial" "$file"; then
+    rm -f "$partial"
+    return 1
+  fi
+}
 
-  local timestamp
-  timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+# Saves the gist this machine syncs with, and turns sync on.
+_sync_save_gist_id() {
+  local state
+  state=$(jq -n --arg gist_id "$1" '{gist_id: $gist_id, enabled: true}') || return 1
+  _sync_replace_file "$FONT_SYNC_STATE_FILE" "$state"
+}
 
-  jq -n \
-    --arg gist_id "$gist_id" \
-    --arg last_sync "$timestamp" \
-    --argjson enabled "$enabled" \
-    '{gist_id: $gist_id, last_sync: $last_sync, enabled: $enabled}' \
-    >"$FONT_SYNC_STATE_FILE"
+# Turns sync on or off. Fails on a state file that holds no gist id, rather than
+# writing back a state no sync can use.
+# Args: <true|false>
+_sync_set_enabled() {
+  local state
+  state=$(jq --argjson enabled "$1" 'select(.gist_id) | .enabled = $enabled' "$FONT_SYNC_STATE_FILE") || state=""
+  if [[ -z "$state" ]]; then
+    echo "Error: no gist id in $FONT_SYNC_STATE_FILE. Run 'font sync init'." >&2
+    return 1
+  fi
+  _sync_replace_file "$FONT_SYNC_STATE_FILE" "$state"
+}
+
+_sync_record_time() {
+  _sync_replace_file "$FONT_SYNC_TIME_FILE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 
 # Prints the sync gist's id, or nothing when the account holds none.
@@ -246,7 +274,7 @@ sync_init() {
 
     # Saved before the pull, which reads the gist id from the state file and
     # does nothing while sync is not enabled.
-    _sync_update_state "$gist_id" true
+    _sync_save_gist_id "$gist_id"
 
     echo "Merging with local history..."
     if sync_pull; then
@@ -265,7 +293,8 @@ sync_init() {
     fi
 
     echo "Created gist: $gist_id"
-    _sync_update_state "$gist_id" true
+    _sync_save_gist_id "$gist_id"
+    _sync_record_time
   fi
 
   echo ""
@@ -316,20 +345,12 @@ _sync_merge_gist() {
 
   # Written only when the merge holds rows, so no failure that leaves it empty
   # can truncate the history.
-  if [[ -n "$merged" ]]; then
-    echo "$merged" >"$FONT_HISTORY_FILE"
+  if [[ -n "$merged" ]] && ! _sync_replace_file "$FONT_HISTORY_FILE" "$merged"; then
+    echo "Error: could not write $FONT_HISTORY_FILE" >&2
+    return 1
   fi
 
-  # Update last sync time
-  if [[ -f "$FONT_SYNC_STATE_FILE" ]]; then
-    local timestamp
-    timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    local state
-    state=$(cat "$FONT_SYNC_STATE_FILE")
-    echo "$state" | jq --arg ts "$timestamp" '.last_sync = $ts' >"$FONT_SYNC_STATE_FILE"
-  fi
-
-  return 0
+  _sync_record_time
 }
 
 # Pull, then upload this machine's rows to its own file in the gist. Fails when
@@ -384,14 +405,7 @@ sync_push() {
   fi
   rm -rf "$tmpdir"
 
-  if [[ -f "$FONT_SYNC_STATE_FILE" ]]; then
-    local timestamp
-    timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    local state
-    state=$(cat "$FONT_SYNC_STATE_FILE")
-    echo "$state" | jq --arg ts "$timestamp" '.last_sync = $ts' >"$FONT_SYNC_STATE_FILE"
-  fi
-  return 0
+  _sync_record_time
 }
 
 # Show sync status
@@ -425,8 +439,8 @@ sync_status() {
   local gist_id
   gist_id=$(echo "$state" | jq -r '.gist_id // "none"')
 
-  local last_sync
-  last_sync=$(echo "$state" | jq -r '.last_sync // "never"')
+  local last_sync="none recorded"
+  [[ -s "$FONT_SYNC_TIME_FILE" ]] && last_sync=$(<"$FONT_SYNC_TIME_FILE")
 
   if [[ "$enabled" == "true" ]]; then
     echo "Status: Enabled ✓"
@@ -456,9 +470,7 @@ sync_status() {
 # Disable sync
 sync_off() {
   if [[ -f "$FONT_SYNC_STATE_FILE" ]]; then
-    local state
-    state=$(cat "$FONT_SYNC_STATE_FILE")
-    echo "$state" | jq '.enabled = false' >"$FONT_SYNC_STATE_FILE"
+    _sync_set_enabled false || return 1
     echo "✓ Sync disabled"
     echo ""
     echo "Run 'font sync on' to resume it."
@@ -470,9 +482,7 @@ sync_off() {
 # Re-enable sync
 sync_on() {
   if [[ -f "$FONT_SYNC_STATE_FILE" ]]; then
-    local state
-    state=$(cat "$FONT_SYNC_STATE_FILE")
-    echo "$state" | jq '.enabled = true' >"$FONT_SYNC_STATE_FILE"
+    _sync_set_enabled true || return 1
     echo "✓ Sync enabled"
 
     if ! sync_pull || ! sync_push; then
