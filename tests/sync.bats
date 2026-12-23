@@ -117,7 +117,7 @@ $(record 2025-01-01T00:00:00Z laptop "Iosevka" apply)"
 @test "a pull reads each peer's file whole, and never the merged history.jsonl" {
   # history.jsonl holds every machine's rows merged. The API cuts a large file
   # short, so desktop's content here is half a row and its raw_url is the file.
-  gh() { [[ "$*" == "api https://raw/desktop" ]] && echo '{"from":"desktop"}'; }
+  font_gh() { [[ "$*" == "api https://raw/desktop" ]] && echo '{"from":"desktop"}'; }
 
   run _sync_peer_records '{"files": {
     "history.jsonl": {"filename": "history.jsonl", "content": "{\"from\":\"merged\"}"},

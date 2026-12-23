@@ -49,6 +49,8 @@ the interval. Set `NO_AUTO_UPDATE` or `FONT_NO_AUTO_UPDATE` to turn it off, and
 - `fzf` — `change`, `info` and `unreject`
 - `git` — the installer, version reporting and `font update`
 - `gh` — `font install` downloads through it, and `font sync` stores history with it
+- `timeout` from GNU coreutils — ends a `gh` call that GitHub never answers. macOS has none of its own:
+  `brew install coreutils`
 - `bashselfupdate` — `font update` and the daily notice; the installer installs it
 - fontconfig — `font install` refreshes the font cache on Linux and WSL
 - `bat` *(optional)* — colorizes `font log`

@@ -18,13 +18,40 @@ FONT_SYNC_STATE_FILE="$FONT_STATE_DIR/sync-state.json"
 FONT_SYNC_TIME_FILE="$FONT_STATE_DIR/last-sync"
 FONT_GIST_DESCRIPTION="font-preferences"
 
-# The one door to GitHub. Every gh call in font goes through here, so a timeout,
+# The one door to GitHub. Every gh call in font goes through here, so a deadline,
 # a retry or a test stub is added once rather than at each call site.
 font_gh() {
-  gh "$@"
+  font_gh_within 30 "$@"
 }
 
-# Check if gh CLI is installed and authenticated
+# font_gh with a deadline of its own, for a call that moves a large file. gh
+# waits for as long as GitHub holds the connection open. The schedule's check
+# waits on gh, so without a deadline it would never end.
+#
+# --foreground keeps gh in the terminal's process group, so Ctrl-C reaches it.
+# macOS has no timeout of its own, and Homebrew may install it as gtimeout.
+#
+# Args: <seconds> <gh arguments...>
+font_gh_within() {
+  local seconds="$1" timeout_command status=0
+  shift
+
+  if ! timeout_command=$(command -v timeout || command -v gtimeout); then
+    echo "Error: timeout not found, and font bounds each call to GitHub with it" >&2
+    echo "Install with: brew install coreutils" >&2
+    return 1
+  fi
+
+  "$timeout_command" --foreground "$seconds" gh "$@" || status=$?
+  if [[ "$status" -eq 124 ]]; then
+    echo "Error: GitHub did not finish answering gh $1 within $seconds seconds" >&2
+  fi
+  return "$status"
+}
+
+# Check if gh CLI is installed and authenticated. gh's own words follow a
+# failure, because a login that is missing and a GitHub that does not answer
+# both fail here.
 _sync_check_gh() {
   if ! command -v gh &>/dev/null; then
     echo "Error: GitHub CLI (gh) not installed" >&2
@@ -32,9 +59,10 @@ _sync_check_gh() {
     return 1
   fi
 
-  if ! font_gh auth status &>/dev/null 2>&1; then
-    echo "Error: Not authenticated with GitHub" >&2
-    echo "Run: gh auth login" >&2
+  local reason
+  if ! reason=$(font_gh auth status 2>&1); then
+    echo "Error: gh could not confirm that you are logged in to GitHub" >&2
+    echo "$reason" >&2
     return 1
   fi
 
@@ -144,7 +172,7 @@ _sync_read_gist() {
   local gist_id="$1"
   local gist
 
-  if ! gist=$(font_gh api "gists/$gist_id" 2>/dev/null); then
+  if ! gist=$(font_gh api "gists/$gist_id"); then
     echo "Error: could not read gist $gist_id. 'font sync status' checks gh." >&2
     return 1
   fi
@@ -172,7 +200,7 @@ _sync_peer_records() {
 
   while IFS= read -r raw_url; do
     [[ -z "$raw_url" ]] && continue
-    font_gh api "$raw_url" 2>/dev/null || return 1
+    font_gh api "$raw_url" || return 1
     echo ""
   done <<<"$raw_urls"
 }
@@ -199,7 +227,11 @@ _sync_create_gist() {
   [[ -s "$seed" ]] || echo "{}" >"$seed"
 
   local gist_url
-  gist_url=$(font_gh gist create "$seed" --desc "$FONT_GIST_DESCRIPTION" 2>/dev/null)
+  if ! gist_url=$(font_gh gist create "$seed" --desc "$FONT_GIST_DESCRIPTION" 2>"$tmpdir/gh-error"); then
+    echo "Error: could not create a gist: $(<"$tmpdir/gh-error")" >&2
+    rm -rf "$tmpdir"
+    return 1
+  fi
 
   # Extract gist ID from URL
   echo "$gist_url" | grep -oE '[a-f0-9]{32}' | head -1
@@ -453,10 +485,12 @@ sync_status() {
   echo ""
 
   # Check gh status
-  if _sync_check_gh &>/dev/null; then
+  local reason
+  if reason=$(_sync_check_gh 2>&1); then
     echo "GitHub CLI: Authenticated ✓"
   else
-    echo "GitHub CLI: Not authenticated"
+    echo "GitHub CLI: Not ready"
+    echo "  ${reason//$'\n'/$'\n'  }"
   fi
 
   # Show local history stats

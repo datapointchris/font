@@ -24,7 +24,7 @@ The local `history.jsonl` does not change shape. It stays one merged file and `l
 
 ## Every GitHub call goes through `font_gh`
 
-`font_gh` in `lib/sync.sh` is the one door to GitHub: the gist sync, `font install`'s release download and `scripts/split-gist-history.sh` all call it, never `gh` directly. A timeout, a retry or a test stub belongs there. The `command -v gh` probes only ask whether gh is installed, and stay as they are.
+`font_gh` in `lib/sync.sh` is the one door to GitHub: the gist sync, `font install`'s release download and `scripts/split-gist-history.sh` all call it, never `gh` directly. It ends a call that GitHub does not answer in time, and `font_gh_within` takes a longer deadline for a call that moves a large file. A retry or a test stub belongs there too. Let its stderr through, because that is where it names a call that ran out of time. The `command -v gh` probes only ask whether gh is installed, and stay as they are.
 
 ## A value that starts with a dash is read as a flag
 
