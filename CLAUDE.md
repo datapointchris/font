@@ -14,8 +14,6 @@ If rank/history/current looks wrong, check which data directory you're hitting f
 
 ## The Gist holds one history file per machine
 
-A union merge cannot express a deletion. Every machine may assert every row, so a row removed here is put back by the next machine to sync from a copy that still holds it.
-
 Each machine writes only `history-<machine>.jsonl`. `_sync_merge_histories` takes every other machine's file as authoritative and keeps only this machine's rows from the local file, so removing a row you wrote is an ordinary edit no peer can undo. The machine normalizer runs on both sides, because ownership is decided by `.machine` and older records spell it in the legacy `platform-Host` form, such as `macos-Laptop` for a machine whose current records say `laptop`.
 
 The Gist's merged `history.jsonl` stays in place and is never read. A machine on a release without per-machine files writes the whole merged set there, and its rows arrive in its own file the first time it pushes after updating. `scripts/split-gist-history.sh` is the one-time split, and it seeds *every* machine's file rather than only the one it runs on — an unseeded machine would vanish from the others' rankings until it updated.
@@ -46,7 +44,7 @@ A timer run has no terminal. Its row carries machine and platform and no termina
 
 A timer turned on in dev mode is its own unit, `font-schedule-dev`, so it never replaces or removes the installed copy's. It carries `FONT_ENV=development`, so it reads and writes `.dev-data`. Like any dev-mode apply, it still writes the real terminal configs.
 
-On WSL the schedule never calls into Windows. A systemd unit there has no `WSL_INTEROP`, so it cannot start `cmd.exe` or `powershell.exe` (microsoft/WSL#8846, closed stale, not fixed). Presence is therefore the newest access time on the user's `/dev/pts` terminals, which moves when a terminal reads a keystroke and not when it is written to. `_windows_terminal_find_settings` globs `/mnt/c/Users` for the same reason rather than asking `cmd.exe` for the username. Do not reach for Windows' own idle time through PowerShell either. Endpoint monitoring on a managed laptop reads a Linux process starting Windows ones on a fixed interval as a pattern rather than an event. A timer run skips the terminal context, so it never reaches the `wmic.exe` resolution lookup either.
+On WSL the schedule never calls into Windows. Presence is the newest access time on the user's `/dev/pts` terminals, which moves when a terminal reads a keystroke and not when it is written to. `_windows_terminal_find_settings` globs `/mnt/c/Users` rather than asking `cmd.exe` for the username. A timer run skips the terminal context, so it never reaches the `wmic.exe` resolution lookup either.
 
 ## Each font keeps its own size on each machine
 
