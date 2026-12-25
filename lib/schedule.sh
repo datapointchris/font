@@ -530,7 +530,32 @@ _schedule_explain_quiet() {
   fi
 }
 
+# What `font schedule status --json` prints, as schemas/schedule-status.schema.json
+# describes. It reads the timer and the last check's record, and decides nothing.
+schedule_status_json() {
+  local supervisor on=false last_check=null
+  supervisor=$(schedule_supervisor)
+  [[ -n "$supervisor" ]] && schedule_is_on && on=true
+  if [[ -f "$FONT_SCHEDULE_STATE_FILE" ]]; then
+    last_check=$(jq -c '{at: .ts, outcome, detail}' "$FONT_SCHEDULE_STATE_FILE")
+  fi
+  jq -n --arg supervisor "$supervisor" --argjson on "$on" \
+    --argjson check_minutes "$FONT_SCHEDULE_CHECK_MINUTES" --argjson last_check "$last_check" \
+    '{schema_version: 1, supervisor: (if $supervisor == "" then null else $supervisor end),
+      on: $on, check_minutes: $check_minutes, last_check: $last_check}'
+}
+
 schedule_status() {
+  case "${1:-}" in
+    "") ;;
+    --json)
+      [[ $# -le 1 ]] || refuse_argument "schedule status" "$2"
+      schedule_status_json
+      return
+      ;;
+    *) refuse_argument "schedule status" "$1" ;;
+  esac
+
   echo ""
   echo "Font Schedule"
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

@@ -101,3 +101,14 @@ loginctl() {
   # Turn Mono's first turn runs three hours and its second one, so the median is two.
   assert_output '[["Kept Mono",1,1,0,null],["Turn Mono",2,0,2,7200]]'
 }
+
+@test "schedule status --json prints the schema's keys, with the last check schedule.json holds" {
+  mkdir -p "$(dirname "$FONT_SCHEDULE_STATE_FILE")"
+  printf '{"ts":"2026-01-01T07:05:00Z","outcome":"waiting","detail":"next change due"}\n' >"$FONT_SCHEDULE_STATE_FILE"
+  run schedule_status --json
+  assert_success
+  assert_equal "$(jq -r .last_check.outcome <<<"$output")" "waiting"
+  jq -e --slurpfile schema "$FONT_ROOT/schemas/schedule-status.schema.json" \
+    '(keys | sort) == ($schema[0].required | sort)' <<<"$output" >/dev/null \
+    || fail "printed keys differ from the schema's required keys: $output"
+}

@@ -440,8 +440,35 @@ sync_push() {
   _sync_record_time
 }
 
+# What `font sync status --json` prints, as schemas/sync-status.schema.json
+# describes. It reads the state files and reaches no network.
+sync_status_json() {
+  local development=false initialized=false state='{}' last_sync=null
+  _is_dev_mode && development=true
+  if [[ -f "$FONT_SYNC_STATE_FILE" ]]; then
+    initialized=true
+    state=$(cat "$FONT_SYNC_STATE_FILE")
+  fi
+  [[ -s "$FONT_SYNC_TIME_FILE" ]] && last_sync=$(jq -Rn --arg at "$(<"$FONT_SYNC_TIME_FILE")" '$at')
+  jq -n --argjson development "$development" --argjson initialized "$initialized" \
+    --argjson state "$state" --argjson last_sync "$last_sync" \
+    '{schema_version: 1, initialized: $initialized,
+      enabled: ($initialized and ($development | not) and ($state.enabled == true)),
+      development: $development, gist_id: ($state.gist_id // null), last_sync: $last_sync}'
+}
+
 # Show sync status
 sync_status() {
+  case "${1:-}" in
+    "") ;;
+    --json)
+      [[ $# -le 1 ]] || refuse_argument "sync status" "$2"
+      sync_status_json
+      return
+      ;;
+    *) refuse_argument "sync status" "$1" ;;
+  esac
+
   echo ""
   echo "Font Sync Status"
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

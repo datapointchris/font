@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:font:sync-status:v1",
+  "title": "Whether this machine syncs its font history",
+  "description": "What `font sync status --json` prints, read from sync-state.json and last-sync with no network. `font sync init` writes that file, so a machine where it has never run reads initialized false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "initialized", "enabled", "development", "gist_id", "last_sync"],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "The version of this shape."
+    },
+    "initialized": {
+      "type": "boolean",
+      "description": "Whether `font sync init` has run here."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether each action pushes and pulls the history. False in a development checkout, whatever the state file says."
+    },
+    "development": {
+      "type": "boolean",
+      "description": "Whether FONT_ENV is development, which turns sync off."
+    },
+    "gist_id": {
+      "type": ["string", "null"],
+      "description": "The gist that holds every machine's history."
+    },
+    "last_sync": {
+      "type": ["string", "null"],
+      "description": "When this machine last synced, as the last-sync file records it."
+    }
+  }
+}

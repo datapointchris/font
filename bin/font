@@ -91,7 +91,8 @@ Judging the font on screen
 Syncing the history between machines
   sync init            Set up cross-machine sync via GitHub Gist
   sync status          Show sync status
-  sync push            Pull, then upload this machine's rows
+  sync status --json   The same as JSON, as schemas/sync-status.schema.json describes
+  sync push           Pull, then upload this machine's rows
   sync pull            Merge every other machine's rows in now
   sync off             Disable auto-sync
   sync on              Re-enable auto-sync
@@ -100,7 +101,8 @@ Changing the font on a timer
   schedule on          Change the font on a timer while you are present
   schedule off         Remove the timer
   schedule status      Timer state, and when the next change is due
-  schedule run         The timer's check, run once: change the font if due
+  schedule status --json  Whether it is on, and its last check, as JSON
+  schedule run        The timer's check, run once: change the font if due
 
 Installing fonts and updating font
   install              Install curated fonts from GitHub Release
@@ -1481,7 +1483,8 @@ main() {
       fi
       ;;
     sync)
-      if names_subcommand sync "${2:-}"; then
+      # status reads its own --json and refuses the rest.
+      if names_subcommand sync "${2:-}" && [[ "$2" != status ]]; then
         refuse_arguments "sync $2" "${@:3}"
       fi
       case "${2:-}" in
@@ -1490,7 +1493,7 @@ main() {
           sync_init
           ;;
         status)
-          sync_status
+          sync_status "${@:3}"
           ;;
         push)
           echo "Pushing to gist..."
@@ -1524,12 +1527,13 @@ main() {
       esac
       ;;
     schedule)
-      if names_subcommand schedule "${2:-}"; then
+      # status reads its own --json and refuses the rest.
+      if names_subcommand schedule "${2:-}" && [[ "$2" != status ]]; then
         refuse_arguments "schedule $2" "${@:3}"
       fi
       case "${2:-}" in
         "") verb_usage schedule ;;
-        status) schedule_status ;;
+        status) schedule_status "${@:3}" ;;
         on) schedule_on ;;
         off) schedule_off ;;
         run) schedule_run ;;

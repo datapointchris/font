@@ -172,3 +172,18 @@ state_paths_under() {
   assert_line --index 0 "$state_home/font/history.jsonl"
   assert_line --index 1 "$state_home/font/sync-state.json"
 }
+
+@test "sync status --json reads the state file, and reads uninitialized without one" {
+  source "$FONT_ROOT/lib/sync.sh"
+  run sync_status --json
+  assert_success
+  assert_equal "$(jq -c '[.initialized, .enabled, .gist_id]' <<<"$output")" '[false,false,null]'
+
+  mkdir -p "$(dirname "$FONT_SYNC_STATE_FILE")"
+  printf '{"enabled": true, "gist_id": "fixture"}\n' >"$FONT_SYNC_STATE_FILE"
+  run sync_status --json
+  assert_equal "$(jq -c '[.initialized, .enabled, .gist_id]' <<<"$output")" '[true,true,"fixture"]'
+  jq -e --slurpfile schema "$FONT_ROOT/schemas/sync-status.schema.json" \
+    '(keys | sort) == ($schema[0].required | sort)' <<<"$output" >/dev/null \
+    || fail "printed keys differ from the schema's required keys: $output"
+}

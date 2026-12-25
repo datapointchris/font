@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:font:schedule-status:v1",
+  "title": "Whether the font schedule runs on this machine",
+  "description": "What `font schedule status --json` prints: whether the timer that changes the font is installed and loaded, and the record its last check left in schedule.json. It reads only local state.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "supervisor", "on", "check_minutes", "last_check"],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "The version of this shape."
+    },
+    "supervisor": {
+      "enum": ["systemd", "launchd", null],
+      "description": "The service manager that runs the timer here, or null where the schedule is not supported, as on WSL without systemd."
+    },
+    "on": {
+      "type": "boolean",
+      "description": "Whether the timer is installed and its service manager holds it."
+    },
+    "check_minutes": {
+      "type": "integer",
+      "description": "How often the timer checks whether a change is due."
+    },
+    "last_check": {
+      "type": ["object", "null"],
+      "description": "The last check's record, or null when no check has run on this machine.",
+      "additionalProperties": false,
+      "required": ["at", "outcome", "detail"],
+      "properties": {
+        "at": {
+          "type": "string",
+          "description": "When the check ran, as an ISO 8601 UTC time."
+        },
+        "outcome": {
+          "type": "string",
+          "description": "What the check did, such as applied or skipped."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Why, in a sentence."
+        }
+      }
+    }
+  }
+}
