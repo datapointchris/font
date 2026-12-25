@@ -14,7 +14,7 @@ setup() {
   use_fixture_font_registry "Absent Mono" "Elsewhere Mono"
 }
 
-@test "install --check --json counts each curated family no file or fontconfig holds" {
+@test "install --check --json counts each curated family the machine cannot draw" {
   run "$FONT_ROOT/bin/font" install --check --json
   assert_success
   assert_equal "$(jq -c '[.missing, [.fonts[].family]]' <<<"$output")" '[2,["Absent Mono","Elsewhere Mono"]]'

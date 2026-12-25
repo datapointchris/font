@@ -1147,15 +1147,29 @@ _get_system_font_dir() {
   esac
 }
 
-# Whether this machine has a font family. Fontconfig answers where it exists.
-# Elsewhere, as on a Mac without it, a font file named for the family does. A
-# file may carry another name, so a no there means only that none was found.
+# Prints each font family that macOS apps can draw, one a line.
+_macos_font_families() {
+  osascript -l JavaScript -e \
+    'ObjC.import("AppKit"); ObjC.deepUnwrap($.NSFontManager.sharedFontManager.availableFontFamilies).join("\n")' \
+    2>/dev/null
+}
+
+# Whether this machine has a font family. On a Mac, CoreText answers, because
+# every app draws from it. Homebrew's fontconfig reads ~/Library/Fonts itself,
+# so it names a file that fontd never registered and no app can draw.
+# Elsewhere fontconfig answers where it exists, and otherwise a font file named
+# for the family does. A file may carry another name, so a no there means only
+# that none was found.
 #
 # The directory is an argument because finding it on WSL starts a Windows
 # program, which a caller asking about many fonts does once.
 # Usage: font_is_installed <font> [font_dir]
 font_is_installed() {
   local font="$1"
+  if [[ "$(detect_platform)" == "macos" ]]; then
+    grep -Fxq -- "$font" <<<"$(_macos_font_families)"
+    return
+  fi
   if command -v fc-list &>/dev/null; then
     grep -Fq -- "$font" <<<"$(fc-list : family)"
     return
@@ -1215,6 +1229,24 @@ _register_windows_fonts() {
       Set-ItemProperty -Path \$regPath -Name \$fontName -Value \$fontPath
     }
   " </dev/null 2>/dev/null || true
+}
+
+# Registers font files with CoreText for this login. fontd activates
+# ~/Library/Fonts at each login, and it registered nothing extracted into a
+# ~/Library/Fonts created after it started. A file already registered is left
+# as it is.
+# Usage: _register_macos_fonts <font_dir> <file_name>...
+_register_macos_fonts() {
+  osascript -l JavaScript - "$@" >/dev/null 2>&1 <<'EOF' || true
+ObjC.import("CoreText");
+function run(argv) {
+  const dir = $(argv[0]);
+  const urls = $.NSMutableArray.array;
+  for (const name of argv.slice(1)) urls.addObject($.NSURL.fileURLWithPath(dir.stringByAppendingPathComponent(name)));
+  // 3 is kCTFontManagerScopeSession: this login, since the directory covers every later one.
+  $.CTFontManagerRegisterFontsForURLs(urls, 3, null);
+}
+EOF
 }
 
 # Prints whether each curated font is installed here, as
@@ -1310,22 +1342,30 @@ install_fonts() {
   local platform
   platform=$(detect_platform)
 
-  # On WSL, register the archive's fonts in the Windows registry. The directory
-  # also holds fonts the user installed, and Windows registered those itself.
-  if [[ "$platform" == "wsl" ]]; then
-    echo "Registering fonts in Windows..."
-    local archive_file
-    local -a font_files=()
-    for archive_file in "${archive_files[@]#./}"; do
-      case "$archive_file" in
-        */*) ;;
-        *.ttf | *.otf) font_files+=("$archive_file") ;;
-      esac
-    done
-    _register_windows_fonts "$font_dir" "${font_files[@]}"
-  fi
+  local archive_file
+  local -a font_files=()
+  for archive_file in "${archive_files[@]#./}"; do
+    case "$archive_file" in
+      */*) ;;
+      *.ttf | *.otf) font_files+=("$archive_file") ;;
+    esac
+  done
 
-  # Refresh font cache (Linux/WSL only, macOS does it automatically)
+  # Windows and CoreText each draw only the fonts registered with them, so the
+  # archive's fonts are registered. The directory also holds fonts the user
+  # installed, and the system registered those itself.
+  case "$platform" in
+    wsl)
+      echo "Registering fonts in Windows..."
+      _register_windows_fonts "$font_dir" "${font_files[@]}"
+      ;;
+    macos)
+      echo "Registering fonts with CoreText..."
+      _register_macos_fonts "$font_dir" "${font_files[@]}"
+      ;;
+  esac
+
+  # Linux and WSL apps find fonts through fontconfig's cache. No macOS app reads it.
   if [[ "$platform" != "macos" ]]; then
     echo "Refreshing font cache..."
     fc-cache -f 2>/dev/null
