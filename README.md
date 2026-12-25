@@ -83,10 +83,12 @@ is missing, naming `monospace` at the size `~/.config/ghostty/config` or `kitty.
 17 when that file states none. The leading `?` tells Ghostty that a missing file is not an error.
 Waybar, Hyprlock and dunst on Arch take their own lines, listed under `apply` below.
 
-`apply` reloads Kitty, and Ghostty on Linux, so their open windows redraw in the new font. It
-restarts Waybar, and stops dunst so it reads the drop-in when it next starts. Waybar is restarted
-rather than signaled, because Waybar's mpris module can crash on its reload signal. Ghostty on macOS
-shows the font after a config reload or in a new window, and `apply` says so there.
+`apply` reloads Kitty and Ghostty, so their open windows redraw in the new font. Ghostty on Linux
+takes the reload over the session bus. Ghostty on macOS takes it through its AppleScript
+dictionary. Setting `macos-applescript = false` in Ghostty's config turns that dictionary off, and
+the reload with it. `apply` restarts Waybar, and stops dunst so it reads the drop-in when it next
+starts. Waybar is restarted rather than signaled, because Waybar's mpris module can crash on its
+reload signal.
 
 Every verb answers `font <verb> --help` with its own synopsis. `font help` lists them all.
 
@@ -282,8 +284,7 @@ systemctl --user import-environment WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SI
 history holds the row the apply wrote, whatever the apply's exit status. `status` warns when no
 check has run for several check intervals.
 
-A scheduled change redraws open Kitty windows, and open Ghostty windows on Linux. On macOS Ghostty
-shows it after a config reload or in a new window, the same as a font applied by hand.
+A scheduled change redraws open Kitty and Ghostty windows, the same as a font applied by hand.
 
 On WSL the timer needs `systemd=true` under `[boot]` in `/etc/wsl.conf`. A systemd unit there
 cannot start Windows programs, so presence is read from the WSL terminals rather than from Windows,

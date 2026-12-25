@@ -105,20 +105,33 @@ ghostty_set_size() {
   ghostty_reload
 }
 
-# Whether font can make an open Ghostty window redraw on this platform. macOS has
-# no session bus, so there Ghostty shows the font at its next config reload or in
-# a new window, and bin/font tells the user so when this fails.
-ghostty_can_reload() {
-  [[ "$(detect_platform)" != "macos" ]]
+# Ghostty re-reads its config, and an open window redraws in the new font.
+# Addressing a Ghostty that is not running would start one, hence the pgrep.
+ghostty_reload() {
+  pgrep -x ghostty >/dev/null 2>&1 || return 0
+  if [[ "$(detect_platform)" == "macos" ]]; then
+    _ghostty_reload_macos
+  else
+    _ghostty_reload_gtk
+  fi
 }
 
-# Ghostty's GTK app exports a reload-config action on the session bus, and an
-# open window redraws in the new font when it runs. Calling the bus name of a
-# Ghostty that is not running would start one, hence the pgrep. SIGUSR2 also
-# reloads the GTK app, but it ends any Ghostty built without a handler for it.
-ghostty_reload() {
-  ghostty_can_reload || return 0
-  pgrep -x ghostty >/dev/null 2>&1 || return 0
+# The macOS app takes Ghostty action strings through its AppleScript dictionary.
+# perform action needs a terminal to run on, though reload_config reloads the app.
+_ghostty_reload_macos() {
+  command -v osascript >/dev/null 2>&1 || return 0
+  osascript >/dev/null 2>&1 <<'EOF' || true
+tell application "Ghostty"
+  with timeout of 10 seconds
+    if (count terminals) > 0 then perform action "reload_config" on terminal 1
+  end timeout
+end tell
+EOF
+}
+
+# The GTK app exports a reload-config action on the session bus. SIGUSR2 also
+# reloads it, but it ends any Ghostty built without a handler for it.
+_ghostty_reload_gtk() {
   command -v gdbus >/dev/null 2>&1 || return 0
   gdbus call --session --dest com.mitchellh.ghostty --object-path /com/mitchellh/ghostty \
     --method org.gtk.Actions.Activate reload-config '[]' '{}' >/dev/null 2>&1 || true
