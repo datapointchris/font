@@ -16,6 +16,7 @@ source "$TERMINAL_LIB_DIR/terminals/ghostty.sh"
 source "$TERMINAL_LIB_DIR/terminals/kitty.sh"
 source "$TERMINAL_LIB_DIR/terminals/windows_terminal.sh"
 source "$TERMINAL_LIB_DIR/arch-apps.sh"
+source "$TERMINAL_LIB_DIR/macos-apps.sh"
 
 # Every terminal font configures, one entry each:
 #   prefix|variable|name|label
@@ -230,6 +231,13 @@ terminal_apply_font() {
     local arch_applied
     if arch_applied=$(arch_apply_font "$font" 2>/dev/null); then
       for app in $arch_applied; do
+        applied+=("$app")
+      done
+    fi
+  elif [[ "$platform" == "macos" ]]; then
+    local macos_applied
+    if macos_applied=$(macos_apply_font "$font" 2>/dev/null); then
+      for app in $macos_applied; do
         applied+=("$app")
       done
     fi
