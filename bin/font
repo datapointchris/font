@@ -107,6 +107,7 @@ Changing the font on a timer
 Installing fonts and updating font
   install              Install curated fonts from GitHub Release
   install --check      Show which curated fonts are missing
+  install --check --json  The same as JSON, as schemas/install-check.schema.json describes
   update               Update font to latest release
 EOF
 }
@@ -1230,10 +1231,25 @@ _register_windows_fonts() {
   " </dev/null 2>/dev/null || true
 }
 
+# Prints whether each curated font is installed here, as
+# schemas/install-check.schema.json describes.
+# Usage: install_check_json <font_dir> [font...]
+install_check_json() {
+  local font_dir="$1" font installed
+  shift
+  for font in "$@"; do
+    installed=false
+    font_is_installed "$font" "$font_dir" && installed=true
+    jq -nc --arg family "$font" --argjson installed "$installed" '{family: $family, installed: $installed}'
+  done | jq -s --arg font_dir "$font_dir" \
+    '{schema_version: 1, font_dir: $font_dir, missing: (map(select(.installed | not)) | length), fonts: .}'
+}
+
 install_fonts() {
-  local check_only=false
+  local check_only=false as_json=false
   if [[ "${1:-}" == "--check" ]]; then
     check_only=true
+    [[ "${2:-}" == "--json" ]] && as_json=true
   fi
 
   local font_dir
@@ -1242,6 +1258,11 @@ install_fonts() {
   # Read curated font list from registry
   local -a curated_fonts
   mapfile -t curated_fonts < <(list_fonts)
+
+  if $as_json; then
+    install_check_json "$font_dir" "${curated_fonts[@]}"
+    return 0
+  fi
 
   if $check_only; then
     echo "Font directory: $font_dir"
@@ -1546,11 +1567,14 @@ main() {
       ;;
     install)
       case "${2:-}" in
-        "" | --check) ;;
+        "") refuse_arguments install "${@:3}" ;;
+        --check)
+          [[ -z "${3:-}" || "$3" == "--json" ]] || refuse_argument install "$3"
+          refuse_arguments install "${@:4}"
+          ;;
         *) refuse_argument install "$2" ;;
       esac
-      refuse_arguments install "${@:3}"
-      install_fonts "${2:-}"
+      install_fonts "${@:2}"
       ;;
     update)
       refuse_arguments update "${@:2}"

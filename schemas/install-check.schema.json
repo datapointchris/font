@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:font:install-check:v1",
+  "title": "Which curated fonts are installed on this machine",
+  "description": "What `font install --check --json` prints: each family in the curated registry and whether this machine has it. Fontconfig answers where it exists. Elsewhere a font file named for the family does, so a false there means only that no such file was found. It installs nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "font_dir", "missing", "fonts"],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "The version of this shape."
+    },
+    "font_dir": {
+      "type": "string",
+      "description": "The directory `font install` extracts the curated fonts into on this machine."
+    },
+    "missing": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many curated families are not installed. `font install` installs them."
+    },
+    "fonts": {
+      "type": "array",
+      "description": "Each curated family, in the registry's order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["family", "installed"],
+        "properties": {
+          "family": {
+            "type": "string",
+            "description": "The family's name, as the registry holds it."
+          },
+          "installed": {
+            "type": "boolean",
+            "description": "Whether this machine has the family."
+          }
+        }
+      }
+    }
+  }
+}
