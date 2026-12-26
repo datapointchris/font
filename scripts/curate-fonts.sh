@@ -285,7 +285,8 @@ tar cf - -- *.ttf *.otf 2>/dev/null | xz -9 >"$OUTPUT"
 size=$(du -h "$OUTPUT" | cut -f1)
 echo "  Archive: $OUTPUT ($size)"
 
-# The checksum a release of this archive publishes beside it.
+# font install refuses any archive but the one bin/font pins, so a new archive
+# ships under a new FONT_RELEASE_TAG with this digest as its FONT_RELEASE_SHA256.
 if command -v sha256sum &>/dev/null; then
   digest=$(sha256sum "$OUTPUT" | cut -d' ' -f1)
 else

@@ -1124,6 +1124,19 @@ random_font() {
 
 FONT_RELEASE_TAG="fonts-v1"
 FONT_RELEASE_REPO="datapointchris/font"
+# The sha256 of fonts.tar.xz on FONT_RELEASE_TAG. A release asset can be
+# replaced under the same tag, so install trusts only this digest. A new archive
+# ships under a new tag, with scripts/curate-fonts.sh's printed digest pinned here.
+FONT_RELEASE_SHA256="5d0eaa8d3f20feff413b4bf0ad843b0b7e081c533716d7479fd50a7f77889b06"
+
+# Prints a file's sha256. macOS ships shasum rather than sha256sum.
+font_archive_sha256() {
+  if command -v sha256sum &>/dev/null; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
 
 _get_windows_username() {
   font_trim "$(cmd.exe /C 'echo %USERNAME%' 2>/dev/null | tr -d '\r\n')"
@@ -1309,11 +1322,13 @@ install_fonts() {
   trap 'rm -rf "'"$tmpdir"'"' EXIT
 
   # Check for local archive first (for environments that can't download from GitHub)
-  local local_archive="$HOME/fonts.tar.xz"
+  local local_archive="$HOME/fonts.tar.xz" archive_source
   if [[ -f "$local_archive" ]]; then
     echo "Found local archive: $local_archive"
     cp "$local_archive" "$tmpdir/fonts.tar.xz"
+    archive_source="$local_archive"
   else
+    archive_source="release $FONT_RELEASE_TAG of $FONT_RELEASE_REPO"
     if ! command -v gh &>/dev/null; then
       echo "Error: gh (GitHub CLI) not found and no local archive at $local_archive" >&2
       return 1
@@ -1327,6 +1342,15 @@ install_fonts() {
       echo "Error: Failed to download fonts from release $FONT_RELEASE_TAG" >&2
       return 1
     fi
+  fi
+
+  # Checked in the temp directory, so an archive that fails leaves nothing behind.
+  local archive_sha256
+  archive_sha256=$(font_archive_sha256 "$tmpdir/fonts.tar.xz")
+  if [[ "$archive_sha256" != "$FONT_RELEASE_SHA256" ]]; then
+    echo "Error: fonts.tar.xz from $archive_source has sha256 $archive_sha256," >&2
+    echo "  and font $FONT_RELEASE_TAG pins $FONT_RELEASE_SHA256. Nothing was installed." >&2
+    return 1
   fi
 
   echo "Installing to $font_dir..."

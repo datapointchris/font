@@ -74,7 +74,8 @@ font current                   # the font this terminal's file names, with its r
 
 `font install` uses `~/fonts.tar.xz` when one exists and downloads nothing. That is the route for a
 machine that cannot reach GitHub. Otherwise it downloads `fonts.tar.xz` from this repository's
-`fonts-v1` release. It unpacks into `~/Library/Fonts` on macOS and `$XDG_DATA_HOME/fonts` on Linux,
+`fonts-v1` release. Either way, install compares the archive's sha256 with the digest `bin/font`
+pins for that release. It refuses an archive that differs, before unpacking anything. It unpacks into `~/Library/Fonts` on macOS and `$XDG_DATA_HOME/fonts` on Linux,
 which is `~/.local/share/fonts` when that variable is unset. On WSL it unpacks into the Windows
 user's font directory and registers each font with Windows.
 
