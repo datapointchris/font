@@ -81,14 +81,16 @@ user's font directory and registers each font with Windows.
 The include lines are the one edit your config needs. Any font command creates either file when it
 is missing, naming `monospace` at the size `~/.config/ghostty/config` or `kitty.conf` states, or at
 17 when that file states none. The leading `?` tells Ghostty that a missing file is not an error.
-Waybar, Hyprlock and dunst on Arch take their own lines, listed under `apply` below.
+Waybar, Hyprlock and dunst on Arch, and SketchyBar on macOS, take their own lines, listed under
+`apply` below.
 
 `apply` reloads Kitty and Ghostty, so their open windows redraw in the new font. Ghostty on Linux
 takes the reload over the session bus. Ghostty on macOS takes it through its AppleScript
 dictionary. Setting `macos-applescript = false` in Ghostty's config turns that dictionary off, and
 the reload with it. `apply` restarts Waybar, and stops dunst so it reads the drop-in when it next
 starts. Waybar is restarted rather than signaled, because Waybar's mpris module can crash on its
-reload signal.
+reload signal. On macOS `apply` reloads SketchyBar when it is running, so `sketchybarrc` reads
+the new font.
 
 Every verb answers `font <verb> --help` with its own synopsis. `font help` lists them all.
 
@@ -112,11 +114,12 @@ Each apply writes every app below that is present, whichever terminal you typed 
 | Waybar, on Arch | `~/.config/waybar/fonts/current.css` | `@import "fonts/current.css";` in `style.css`, and its `font-size` in `pt` |
 | Hyprlock, on Arch | `~/.config/hypr/fonts/current.conf` | `source = ~/.config/hypr/fonts/current.conf`, then `font_family = $font`, and each label's text in a sized span |
 | dunst, on Arch | `~/.config/dunst/dunstrc.d/99-font.conf` | nothing, since it is a drop-in |
+| SketchyBar, on macOS | `~/.config/sketchybar/fonts/current.sh` | source it in `sketchybarrc` and its plugins, use `$FONT_FAMILY`, and scale each size by `$FONT_DIGIT_SCALE` |
 
 Each `~/.config` above is `$XDG_CONFIG_HOME` when that variable is set.
 
 The Ghostty and Kitty files are written whether or not either terminal is installed. The Arch apps
-are written only when their config directory exists. An include file keeps a config you track in
+and SketchyBar are written only when their config directory exists. An include file keeps a config you track in
 version control clean: font rewrites its own file whole and edits nothing around it. Windows
 Terminal is the exception, and its `settings.json` is edited in place with a backup beside it.
 
