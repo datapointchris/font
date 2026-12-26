@@ -84,7 +84,7 @@ Judging the font on screen
   like [message]       Like current font with optional reason
   dislike [message]    Dislike current font with optional reason
   note <message>       Add note to current font (message required)
-  reject <message>     Mark current font as rejected (avoids rediscovery)
+  reject <message>     Take current font out of random, the schedule and rank
   unreject             Restore a rejected font (fzf picker with history)
   unreject <font>      Restore one rejected font by name
 
@@ -455,7 +455,7 @@ mark_rejected() {
   echo "✓ Marked as rejected: $font"
   echo "  Reason: $reason"
   echo ""
-  echo "This font will be tracked to avoid rediscovery."
+  echo "Out of font random, the schedule and font rank until font unreject."
 }
 
 FONT_LIST_USAGE="Usage: font list [--status active|rejected|all]"
@@ -621,7 +621,7 @@ unreject_font_cmd() {
   sync_after_action
   echo "Unrejected: $font"
   echo ""
-  echo "This font is now available in the font list again."
+  echo "Back in font random, the schedule and font rank."
 }
 
 unreject_font_interactive() {
