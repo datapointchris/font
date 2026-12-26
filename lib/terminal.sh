@@ -260,7 +260,8 @@ change_font_size() {
 
   local font current_size new_size
   font=$(get_font_on_screen)
-  current_size=$(get_font_chosen_size "$font")
+  # Through jq arithmetic, as new_size is, so a stored 17.0 prints as 17 beside it.
+  current_size=$(jq -n --argjson size "$(get_font_chosen_size "$font")" '$size + 0')
   new_size=$(jq -n --argjson size "$current_size" --argjson delta "$delta" '$size + $delta')
 
   if jq -en --argjson size "$new_size" '$size < 6' >/dev/null; then
