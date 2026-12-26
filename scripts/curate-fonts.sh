@@ -23,19 +23,10 @@ mkdir -p "$STAGING"
 echo ""
 echo "Step 1: Copying curated fonts..."
 
-# Families by filename prefix — excludes rejected CaskaydiaCove and JetBrainsMonoNL
-families=(
-  "ComicMonoNF"
-  "ComicShannsMonoNerdFont"
-  "FiraCodeNerdFont"
-  "HackNerdFont"
-  "IosevkaNerdFont"
-  "JetBrainsMonoNerdFont"
-  "MesloLGMNerdFont"
-  "MonaspiceNeNerdFont"
-  "RobotoMonoNerdFont"
-  "SeriousShannsNerdFontMono"
-)
+# The registry's managed families, by the file name prefix each one's upstream
+# release uses. Iosevka Term Slab Nerd Font has no prefix, because step 2 builds
+# it from a SuperTTC.
+mapfile -t families < <(jq -r '.[] | select(.managed) | .archive_file_prefix // empty' "$SCRIPT_DIR/../data/font-registry.json")
 
 for family in "${families[@]}"; do
   files=("$FONTS_SRC/$family"-*.ttf "$FONTS_SRC/$family"-*.otf "$FONTS_SRC/${family}Mono"-*.ttf "$FONTS_SRC/${family}Mono"-*.otf)

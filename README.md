@@ -312,6 +312,8 @@ spelling is read under the name the registry uses.
 
 The curated families and their metadata live in the checkout at `data/font-registry.json`: a
 description, creator, year, license and URL for each, and a `digit_height` for each family measured.
+`scripts/curate-fonts.sh` builds the release archive from each managed family's `archive_file_prefix`,
+the start of its upstream font files' names.
 Only families marked `managed` appear in `font list`, the `change` and `info` pickers, the rankings
 and `font install --check`. `font list` prints them. The `unreject` picker lists every rejected font,
 managed or not, because `reject` records whatever font the terminal shows. After adding a family,
