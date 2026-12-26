@@ -8,6 +8,9 @@ REPO_URL="${FONT_REPO_URL:-https://github.com/datapointchris/font.git}"
 INSTALL_DIR="${FONT_INSTALL_DIR:-$HOME/.local/share/font}"
 BIN_DIR="${FONT_BIN_DIR:-$HOME/.local/bin}"
 BASHSELFUPDATE_REPO_URL="${BASHSELFUPDATE_REPO_URL:-https://github.com/datapointchris/bashselfupdate.git}"
+# The release this installer clones and sources. A branch would run whatever it
+# held that day, so the pin moves only by a deliberate bump.
+BASHSELFUPDATE_TAG="${BASHSELFUPDATE_TAG:-v1.3.2}"
 BASHSELFUPDATE_INSTALL_URL="https://github.com/datapointchris/bashselfupdate"
 
 info() { echo "[info] $*"; }
@@ -29,8 +32,8 @@ mkdir -p "$BIN_DIR"
 # blocking raw.githubusercontent.com. A second transport would make font
 # uninstallable on a machine that reaches github.com over git alone.
 #
-# Sourced from the fresh clone and then pointed at itself, so the tag comparator
-# lives in one place. `git tag --sort=-v:refname` here would be the sort -V
+# Sourced from the clone at BASHSELFUPDATE_TAG and then pointed at itself, which
+# moves it to its newest release tag, so the tag comparator lives in one place. `git tag --sort=-v:refname` here would be the sort -V
 # ordering the library exists to replace.
 install_bashselfupdate() {
   local dir="${XDG_LIB_HOME:-$HOME/.local/lib}/bashselfupdate"
@@ -38,7 +41,8 @@ install_bashselfupdate() {
   if [[ ! -d "$dir/.git" ]]; then
     rm -rf "$dir"
     mkdir -p "$(dirname "$dir")"
-    git clone --quiet "$BASHSELFUPDATE_REPO_URL" "$dir" || return 1
+    git -c advice.detachedHead=false clone --quiet --branch "$BASHSELFUPDATE_TAG" \
+      "$BASHSELFUPDATE_REPO_URL" "$dir" || return 1
   fi
 
   source "$dir/lib/version.sh"
