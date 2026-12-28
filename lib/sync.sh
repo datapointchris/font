@@ -95,29 +95,11 @@ _sync_get_gist_id() {
   fi
 }
 
-# Replaces a file whole. The content goes to a temp file beside it, which is then
-# renamed into place, so a reader never sees half of it and a failed write
-# leaves the old file. A link is followed, because the rename would replace it.
-#
-# Args: <file> <content>
-_sync_replace_file() {
-  local file="$1" content="$2" partial
-  if [[ -L "$file" ]]; then
-    file=$(readlink -f "$file") || return 1
-  fi
-
-  partial=$(mktemp "$file.XXXXXX") || return 1
-  if ! printf '%s\n' "$content" >"$partial" || ! mv -f "$partial" "$file"; then
-    rm -f "$partial"
-    return 1
-  fi
-}
-
 # Saves the gist this machine syncs with, and turns sync on.
 _sync_save_gist_id() {
   local state
   state=$(jq -n --arg gist_id "$1" '{gist_id: $gist_id, enabled: true}') || return 1
-  _sync_replace_file "$FONT_SYNC_STATE_FILE" "$state"
+  replace_file "$FONT_SYNC_STATE_FILE" "$state"
 }
 
 # Turns sync on or off. Fails on a state file that holds no gist id, rather than
@@ -130,11 +112,11 @@ _sync_set_enabled() {
     echo "Error: no gist id in $FONT_SYNC_STATE_FILE. Run 'font sync init'." >&2
     return 1
   fi
-  _sync_replace_file "$FONT_SYNC_STATE_FILE" "$state"
+  replace_file "$FONT_SYNC_STATE_FILE" "$state"
 }
 
 _sync_record_time() {
-  _sync_replace_file "$FONT_SYNC_TIME_FILE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  replace_file "$FONT_SYNC_TIME_FILE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 
 # Prints the sync gist's id, or nothing when the account holds none.
@@ -260,19 +242,13 @@ _sync_merge_histories() {
   local own_rows="" peer_rows=""
 
   if [[ -f "$local_file" ]]; then
-    own_rows=$(jq -s -c --arg me "$machine_id" "
-      map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) |
-      map(select(.machine == \$me)) | .[]
-    " "$local_file") || return 1
+    own_rows=$(history_rows "$local_file" \
+      | jq -c --arg me "$machine_id" 'select(.machine == $me)') || return 1
   fi
 
   if [[ -n "$remote_content" ]]; then
-    peer_rows=$(jq -s -c --arg me "$machine_id" "
-      flatten |
-      map(select(. != null and . != {} and type == \"object\")) |
-      map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) |
-      map(select(.machine != \$me)) | .[]
-    " <<<"$remote_content") || return 1
+    peer_rows=$(history_rows <<<"$remote_content" \
+      | jq -c --arg me "$machine_id" 'select(.machine != $me)') || return 1
   fi
 
   # unique_by survives the split. A machine whose id drifts writes a second
@@ -377,7 +353,7 @@ _sync_merge_gist() {
 
   # Written only when the merge holds rows, so no failure that leaves it empty
   # can truncate the history.
-  if [[ -n "$merged" ]] && ! _sync_replace_file "$FONT_HISTORY_FILE" "$merged"; then
+  if [[ -n "$merged" ]] && ! replace_history "$merged"; then
     echo "Error: could not write $FONT_HISTORY_FILE" >&2
     return 1
   fi

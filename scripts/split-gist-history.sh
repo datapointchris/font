@@ -40,13 +40,7 @@ MERGED=$(
   {
     [[ -f "$FONT_HISTORY_FILE" ]] && cat "$FONT_HISTORY_FILE"
     echo "$REMOTE"
-  } | jq -s -c "
-    flatten |
-    map(select(. != null and . != {} and type == \"object\")) |
-    map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) |
-    unique_by([.ts, .machine, .font, .action]) |
-    sort_by(.ts) | .[]
-  "
+  } | history_rows | jq -s -c 'unique_by([.ts, .machine, .font, .action]) | sort_by(.ts) | .[]'
 )
 
 MACHINES=$(echo "$MERGED" | jq -r '.machine' | sort -u)

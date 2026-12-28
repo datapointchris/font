@@ -185,9 +185,28 @@ log_action() {
       + (if $size == "" then {} else {size: ($size | tonumber)} end)' >>"$FONT_HISTORY_FILE"
 }
 
+# How history rows are read, from the local file or from another machine's file
+# in the gist. It reads slurped JSONL and yields the rows as one array sorted by
+# time, every font name and machine normalized. The {} a new gist is seeded with,
+# and anything else that is no object, is no row.
+_JQ_HISTORY_ROWS="
+  flatten |
+  map(select(type == \"object\" and . != {})) |
+  map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) |
+  sort_by(.ts)
+"
+
+# The history rows in a JSONL file, or on stdin when no file is given, one
+# compact row per line. Fails when the input does not parse.
+#
+# Usage: history_rows [file]
+history_rows() {
+  jq -s -c "$_JQ_HISTORY_ROWS | .[]" "$@"
+}
+
 get_history() {
   if [[ -f "$FONT_HISTORY_FILE" ]]; then
-    jq -s "map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) | sort_by(.ts)" "$FONT_HISTORY_FILE"
+    jq -s "$_JQ_HISTORY_ROWS" "$FONT_HISTORY_FILE"
   else
     echo "[]"
   fi
@@ -195,8 +214,35 @@ get_history() {
 
 get_history_raw() {
   if [[ -f "$FONT_HISTORY_FILE" ]]; then
-    jq -s -c "map($_JQ_NORMALIZE_FONT_NAMES | $_JQ_NORMALIZE_MACHINE) | sort_by(.ts) | .[]" "$FONT_HISTORY_FILE"
+    history_rows "$FONT_HISTORY_FILE"
   fi
+}
+
+# Replaces a file whole. The content goes to a temp file beside it, which is then
+# renamed into place, so a reader never sees half of it and a failed write
+# leaves the old file. A link is followed, because the rename would replace it.
+#
+# Usage: replace_file <file> <content>
+replace_file() {
+  local file="$1" content="$2" partial
+  if [[ -L "$file" ]]; then
+    file=$(readlink -f "$file") || return 1
+  fi
+
+  partial=$(mktemp "$file.XXXXXX") || return 1
+  if ! printf '%s\n' "$content" >"$partial" || ! mv -f "$partial" "$file"; then
+    rm -f "$partial"
+    return 1
+  fi
+}
+
+# Replaces the whole history with the rows given, one per line. log_action
+# appends to the history, and this is the one other way it is written.
+#
+# Usage: replace_history <rows>
+replace_history() {
+  mkdir -p "$FONT_STATE_DIR"
+  replace_file "$FONT_HISTORY_FILE" "$1"
 }
 
 detect_platform() {
