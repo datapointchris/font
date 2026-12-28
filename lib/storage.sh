@@ -220,6 +220,32 @@ detect_platform() {
   fi
 }
 
+# The line telling a person how to install a missing package on this machine,
+# through the first package manager on PATH. Native managers come before
+# Homebrew, so a Linux machine that also has Homebrew is told its own. With no
+# known manager it names the package and leaves the manager to the reader.
+#
+# Arch packages some tools under another name, such as gh as github-cli.
+#
+# Usage: package_install_hint <package> [arch package]
+package_install_hint() {
+  local package="$1" arch_package="${2:-$1}"
+
+  if command -v pacman &>/dev/null; then
+    echo "Install with: sudo pacman -S $arch_package"
+  elif command -v apt-get &>/dev/null; then
+    echo "Install with: sudo apt install $package"
+  elif command -v dnf &>/dev/null; then
+    echo "Install with: sudo dnf install $package"
+  elif command -v brew &>/dev/null; then
+    echo "Install with: brew install $package"
+  elif command -v port &>/dev/null; then
+    echo "Install with: sudo port install $package"
+  else
+    echo "Install $package with your system's package manager."
+  fi
+}
+
 get_font_stats() {
   local font="$1"
 

@@ -38,7 +38,7 @@ font_gh_within() {
 
   if ! timeout_command=$(command -v timeout || command -v gtimeout); then
     echo "Error: timeout not found, and font bounds each call to GitHub with it" >&2
-    echo "Install with: brew install coreutils" >&2
+    package_install_hint coreutils >&2
     return 1
   fi
 
@@ -55,7 +55,7 @@ font_gh_within() {
 _sync_check_gh() {
   if ! command -v gh &>/dev/null; then
     echo "Error: GitHub CLI (gh) not installed" >&2
-    echo "Install with: brew install gh" >&2
+    package_install_hint gh github-cli >&2
     return 1
   fi
 
