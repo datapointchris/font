@@ -395,7 +395,9 @@ mark_liked() {
   log_action "like" "$font" "$message"
   sync_after_action
   echo "✓ Liked: $font"
-  [[ -n "$message" ]] && echo "  Reason: $message"
+  if [[ -n "$message" ]]; then
+    echo "  Reason: $message"
+  fi
 }
 
 mark_disliked() {
@@ -411,7 +413,9 @@ mark_disliked() {
   log_action "dislike" "$font" "$message"
   sync_after_action
   echo "✓ Disliked: $font"
-  [[ -n "$message" ]] && echo "  Reason: $message"
+  if [[ -n "$message" ]]; then
+    echo "  Reason: $message"
+  fi
 }
 
 add_note() {
