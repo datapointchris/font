@@ -309,13 +309,13 @@ EOF
 
 Examples
 ─────────────────────────
-  font change                     # Pick a font, with its stats beside it
-  font like "great ligatures"     # Record why the current font works
-  font reject "too wide"          # Take the current font out of rotation
-  font note "good for prose"      # Add a note to the current font
-  font dislike "heavy at 11pt"    # Lower the current font in rank
-  font apply "Hack Nerd Font"     # Apply one font by name
-  font rank                       # See rankings
+  font change                     # Tired of this font: browse the others with their stats
+  font like "great ligatures"     # The font on screen works, and you want to say why
+  font reject "too wide"          # You never want to see the font on screen again
+  font note "good for prose"      # A thought about this font that is no verdict on it
+  font dislike "heavy at 11pt"    # It is not working now, but may stay in the draw
+  font apply "Hack Nerd Font"     # You already know which font you want
+  font rank                       # Which fonts you liked most and used longest
 
 Data Storage
 ─────────────────────────
