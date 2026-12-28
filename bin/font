@@ -792,13 +792,20 @@ _render_turns_section() {
   done <<<"$rows"
 }
 
+# The commands that fill an empty history, for rank, stats and log to end on.
+empty_history_next_steps() {
+  echo "Apply a font with 'font change', or 'font apply <font>' with a name from 'font list'."
+  echo "Then rate the font on screen with 'font like' or 'font dislike'."
+}
+
 show_rankings() {
   local rankings count
   rankings=$(get_ranked_fonts)
 
   count=$(echo "$rankings" | jq 'length')
   if [[ "$count" -eq 0 ]]; then
-    echo "No font data yet. Start using fonts and marking likes/dislikes!"
+    echo "No font data yet."
+    empty_history_next_steps
     return
   fi
 
@@ -822,7 +829,8 @@ show_stats() {
   overview=$(get_stats_overview)
 
   if [[ -z "$overview" ]] || [[ "$(echo "$overview" | jq -r '.fonts_tried')" -eq 0 ]]; then
-    echo "No font data yet. Start using fonts!"
+    echo "No font data yet."
+    empty_history_next_steps
     return
   fi
 
@@ -976,7 +984,8 @@ show_log() {
 
   # The help points here for where history lives, so an empty log names it too.
   if [[ -z "$history" ]]; then
-    echo "No history yet. Start using fonts!"
+    echo "No history yet."
+    empty_history_next_steps
     echo "Data file: $FONT_HISTORY_FILE"
     return
   fi
