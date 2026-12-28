@@ -7,7 +7,7 @@
 - To test against **prod data**: run `FONT_ENV= font <command>` or run from outside this directory
 - To test against **dev data**: just run normally from this directory
 - `.dev-data/` is gitignored. Regenerate a realistic fixture (managed font names, months of history for the sparkline/discovery, both divergence cases, a rejected font) with `scripts/seed-dev-data.sh`
-- The installed prod binary is at `~/.local/bin/font` -> `~/.local/share/font/bin/font`
+- The installed prod binary is at `~/.local/bin/font` -> `$XDG_DATA_HOME/font/bin/font`, which is `~/.local/share/font/bin/font` when that variable is unset
 - The prod checkout sits on a local `release` branch at the newest release tag, not on main. `install.sh` moves it with `bashselfupdate_checkout_latest` (`git checkout -B`), and `font update` moves it with `bashselfupdate_update`. Both leave HEAD on that branch rather than detached, and `font update` refuses a checkout not on a release tag, so it only gets tagged releases
 
 If rank/history/current looks wrong, check which data directory you're hitting first.

@@ -5,7 +5,7 @@ set -euo pipefail
 # against the commit under test rather than against whatever is on main. Same
 # reasoning as bashselfupdate's own installer, which these mirror.
 REPO_URL="${FONT_REPO_URL:-https://github.com/datapointchris/font.git}"
-INSTALL_DIR="${FONT_INSTALL_DIR:-$HOME/.local/share/font}"
+INSTALL_DIR="${FONT_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/font}"
 BIN_DIR="${FONT_BIN_DIR:-$HOME/.local/bin}"
 BASHSELFUPDATE_REPO_URL="${BASHSELFUPDATE_REPO_URL:-https://github.com/datapointchris/bashselfupdate.git}"
 # The release this installer clones and sources. A branch would run whatever it

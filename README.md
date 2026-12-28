@@ -21,8 +21,9 @@ git clone https://github.com/datapointchris/font.git ~/.local/share/font
 bash ~/.local/share/font/install.sh
 ```
 
-The installer clones font into `~/.local/share/font`, moves it to its newest release tag, and links
-`~/.local/bin/font`. `FONT_INSTALL_DIR` and `FONT_BIN_DIR` move either path. It also clones
+The installer clones font into `$XDG_DATA_HOME/font`, which is `~/.local/share/font` when that
+variable is unset. It moves the clone to its newest release tag, and links `~/.local/bin/font`.
+`FONT_INSTALL_DIR` and `FONT_BIN_DIR` move either path. It also clones
 [`bashselfupdate`](https://github.com/datapointchris/bashselfupdate) into `~/.local/lib`, at the
 release tag `install.sh` names, and then moves it to its newest release tag. A failure
 there is not fatal: every command still runs, and only `font update` and the update notice need it.
