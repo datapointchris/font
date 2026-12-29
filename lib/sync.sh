@@ -475,7 +475,7 @@ sync_status() {
   gist_id=$(echo "$state" | jq -r '.gist_id // "none"')
 
   local last_sync="none recorded"
-  [[ -s "$FONT_SYNC_TIME_FILE" ]] && last_sync=$(<"$FONT_SYNC_TIME_FILE")
+  [[ -s "$FONT_SYNC_TIME_FILE" ]] && last_sync=$(jq -Rr "$_JQ_LOCAL_TIME_DEFS"'local_clock? // .' "$FONT_SYNC_TIME_FILE")
 
   if [[ "$enabled" == "true" ]]; then
     echo "Status: Enabled ✓"

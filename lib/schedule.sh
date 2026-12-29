@@ -74,12 +74,8 @@ schedule_is_on() {
   definition=$(_schedule_definition_file) && [[ -f "$definition" ]]
 }
 
-# A weekday alone is ambiguous more than six days away, so those get the date.
 _schedule_clock() {
-  jq -nr --argjson t "$1" '
-    if ($t - now) > -518400 and ($t - now) < 518400 then $t | strflocaltime("%a %H:%M")
-    else $t | strflocaltime("%Y-%m-%d %H:%M")
-    end'
+  jq -nr --argjson t "$1" "$_JQ_LOCAL_TIME_DEFS"'$t | local_clock_near'
 }
 
 # GNU stat first, then BSD's, since macOS may carry either on PATH.
@@ -288,7 +284,7 @@ schedule_next_change_line() {
 }
 
 _schedule_window_close() {
-  jq -nr --argjson t "$(($1 + FONT_SCHEDULE_WINDOW_MINUTES * 60))" '$t | strflocaltime("before %H:%M")'
+  jq -nr --argjson t "$(($1 + FONT_SCHEDULE_WINDOW_MINUTES * 60))" "$_JQ_LOCAL_TIME_DEFS"'"before \($t | local_time_of_day)"'
 }
 
 _schedule_write_systemd() {

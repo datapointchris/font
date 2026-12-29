@@ -77,11 +77,36 @@ get_machine_id() {
   jq -rn --arg host "$host" "{machine: \$host} | $_JQ_NORMALIZE_MACHINE | .machine"
 }
 
-# The definitions every reading of time on screen shares, so `font rank`,
-# `font stats` and the per-font page agree to the second.
+# How a time reads to a person: in this machine's zone, with the zone's
+# abbreviation, as 2026-12-29 10:40 EST. Every view a person reads formats its
+# times here. The stored rows and every --json output keep the UTC instant.
 #
 # parse_ts accepts the +00:00 offset older records carry, which fromdateiso8601
-# rejects outright.
+# rejects outright. Each local_* def takes epoch seconds or a stored timestamp.
+# local_clock_near gives the weekday instead of the date within six days of now,
+# where a weekday alone still names one day.
+IFS= read -r -d '' _JQ_LOCAL_TIME_DEFS <<'JQ' || true
+  def parse_ts:
+    if test("[+-][0-9]{2}:[0-9]{2}$") then gsub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdateiso8601
+    else fromdateiso8601
+    end;
+
+  def local_epoch: if type == "number" then . else parse_ts end;
+
+  def local_clock: local_epoch | strflocaltime("%Y-%m-%d %H:%M %Z");
+
+  def local_time_of_day: local_epoch | strflocaltime("%H:%M %Z");
+
+  def local_clock_near:
+    local_epoch
+    | if (. - now) > -518400 and (. - now) < 518400 then strflocaltime("%a %H:%M %Z")
+      else strflocaltime("%Y-%m-%d %H:%M %Z")
+      end;
+JQ
+
+# The definitions every reading of time on screen shares, so `font rank`,
+# `font stats` and the per-font page agree to the second. They carry the
+# local-time defs, so a query that reads spans can also print a time.
 #
 # apply_spans reads the history array and emits one object per apply. An apply
 # ends at the next apply on its own machine, since another machine's apply says
@@ -90,11 +115,6 @@ get_machine_id() {
 # its duration is null, because nothing here knows when it ended. A session is a
 # maximal run of one font on one machine, so a re-apply does not start one.
 IFS= read -r -d '' _JQ_TIMELINE_DEFS <<'JQ' || true
-  def parse_ts:
-    if test("[+-][0-9]{2}:[0-9]{2}$") then gsub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdateiso8601
-    else fromdateiso8601
-    end;
-
   def apply_spans($machine; $current):
     map(select(.action == "apply")) | group_by(.machine)[] | sort_by(.ts)
     | . as $applies
@@ -116,6 +136,7 @@ IFS= read -r -d '' _JQ_TIMELINE_DEFS <<'JQ' || true
         )
       };
 JQ
+_JQ_TIMELINE_DEFS="$_JQ_LOCAL_TIME_DEFS$_JQ_TIMELINE_DEFS"
 
 # What one font's rows say about it, defined once so every query agrees: its
 # likes, dislikes and score, and whether it is rejected. A font is rejected when

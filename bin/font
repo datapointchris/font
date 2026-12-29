@@ -664,7 +664,7 @@ display_font_details "$font" "full"
 echo "Rejection"
 rejection_info=$(get_rejected_font_info "$font")
 if [[ -n "$rejection_info" ]] && [[ "$rejection_info" != "{}" ]]; then
-  rejected_date=$(echo "$rejection_info" | jq -r '.rejected_date // "unknown"')
+  rejected_date=$(echo "$rejection_info" | jq -r "$_JQ_LOCAL_TIME_DEFS"'.rejected_date | if . then (local_clock? // .) else "unknown" end')
   reason=$(echo "$rejection_info" | jq -r '.reason // "No reason"')
   platforms=$(echo "$rejection_info" | jq -r '.platforms | join(", ")')
   echo "  Date: $rejected_date"
@@ -942,10 +942,10 @@ cmd_current_show() {
     echo "No font applied on this machine yet."
     return 0
   fi
-  jq -r '
+  jq -r "$_JQ_LOCAL_TIME_DEFS"'
     "Font:     \(.family)",
     "Size:     \(.size // "not chosen yet")",
-    "Applied:  \(.applied_at), \(if .trigger == "schedule" then "by the schedule" else "by hand" end)"
+    "Applied:  \(.applied_at | local_clock? // .), \(if .trigger == "schedule" then "by the schedule" else "by hand" end)"
   ' <<<"$document"
 }
 
@@ -1010,8 +1010,8 @@ show_log() {
 
   # The third column is where the action came from: a terminal, or the schedule.
   local lines
-  lines=$(echo "$history" | jq -r '
-    "\(.ts) | \(.machine // .platform) | \(.terminal // (if .trigger == "schedule" then "schedule" else "-" end)) | \(.action) | \(.font)" +
+  lines=$(echo "$history" | jq -r "$_JQ_LOCAL_TIME_DEFS"'
+    "\(.ts | local_clock? // .) | \(.machine // .platform) | \(.terminal // (if .trigger == "schedule" then "schedule" else "-" end)) | \(.action) | \(.font)" +
     (if .size then " | \(.size)" else "" end) +
     (if .message then " | \(.message)" else "" end)
   ')

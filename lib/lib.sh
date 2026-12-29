@@ -288,12 +288,12 @@ _render_font_history() {
 
   echo ""
   echo "$label"
-  get_history | jq -r --arg font "$font" --argjson limit "$limit" '
+  get_history | jq -r --arg font "$font" --argjson limit "$limit" "$_JQ_LOCAL_TIME_DEFS"'
     ( map(select(.font == $font)) | sort_by(.ts) ) as $all |
     ( if $limit > 0 then $all[-$limit:] else $all end ) |
     .[] |
     .action as $act |
-    .ts[0:10] as $date |
+    (.ts | local_clock? // .) as $date |
     .message as $msg |
     if $act == "apply" then (if .trigger == "schedule" then "  \($date)  applied by the schedule" else "  \($date)  applied" end)
     elif $act == "like" then (if $msg then "  \($date)  liked: \($msg)" else "  \($date)  liked" end)
