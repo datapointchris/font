@@ -512,7 +512,8 @@ sync_off() {
     echo ""
     echo "Run 'font sync on' to resume it."
   else
-    echo "Sync was not initialized."
+    _sync_explain_disabled
+    return 1
   fi
 }
 
@@ -527,8 +528,8 @@ sync_on() {
       return 1
     fi
   else
-    echo "Sync was not initialized."
-    echo "Run 'font sync init' first."
+    _sync_explain_disabled
+    return 1
   fi
 }
 
