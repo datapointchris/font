@@ -280,6 +280,16 @@ How it decides:
 EOF
 }
 
+install_help_details() {
+  cat <<'EOF'
+Exit codes for install --check:
+  0  Every curated font is installed
+  1  Some curated fonts are missing; font install installs them
+  2  Usage error
+  With --json it exits 0 and the missing count carries the answer.
+EOF
+}
+
 usage() {
   cat <<'EOF'
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1325,10 +1335,12 @@ install_fonts() {
     echo ""
     if [[ $missing -eq 0 ]]; then
       echo "All fonts installed."
-    else
-      echo "$missing font(s) missing. Run 'font install' to install."
+      return 0
     fi
-    return 0
+    # A missing font is drift that `font install` fixes, so the check exits 1
+    # for it: a caller tells a machine with every font from one that needs an install.
+    echo "$missing font(s) missing. Run 'font install' to install."
+    return 1
   fi
 
   local tmpdir

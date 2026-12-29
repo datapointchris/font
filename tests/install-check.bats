@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# `font install --check --json`, which a machine's setup reads to decide
-# whether to run `font install`.
+# `font install --check`, whose exit code and `--json` count a machine's setup
+# reads to decide whether to run `font install`.
 
 load "$HOME/.local/lib/bats-support/load.bash"
 load "$HOME/.local/lib/bats-assert/load.bash"
@@ -14,7 +14,10 @@ setup() {
   use_fixture_font_registry "Absent Mono" "Elsewhere Mono"
 }
 
-@test "install --check --json counts each curated family the machine cannot draw" {
+@test "install --check exits 1 for curated families the machine cannot draw, and --json counts them" {
+  run "$FONT_ROOT/bin/font" install --check
+  assert_failure 1
+
   run "$FONT_ROOT/bin/font" install --check --json
   assert_success
   assert_equal "$(jq -c '[.missing, [.fonts[].family]]' <<<"$output")" '[2,["Absent Mono","Elsewhere Mono"]]'
