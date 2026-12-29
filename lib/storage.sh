@@ -401,6 +401,10 @@ get_font_rank_positions() {
 
 # Whole-portfolio summary: fonts tried, active span, total testing time, and how
 # often testing ends in a like vs a rejection. Rates are over distinct fonts.
+#
+# A font counts as tried once it was applied, the set the discovery chart
+# counts. A terminal with no config shows its fallback, and a size change there
+# writes a row for a font nobody chose.
 get_stats_overview() {
   local current_font usage_map
   current_font=$(get_font_on_screen 2>/dev/null || echo "")
@@ -411,7 +415,7 @@ get_stats_overview() {
     (min_by(.ts).ts // null) as $first |
     (max_by(.ts).ts // null) as $last |
     {
-      fonts_tried: ($states | length),
+      fonts_tried: ([.[] | select(.action == "apply") | .font] | unique | length),
       first_ts: $first,
       last_ts: $last,
       span_days: (if $first and $last then (($last | parse_ts) - ($first | parse_ts)) / 86400 | floor else 0 end),
