@@ -248,14 +248,23 @@ _render_font_about() {
 
   [[ -z "$description" ]] && return 0
 
+  # Inside a picker the block is drawn in fzf's preview pane, which is narrower
+  # than the terminal, and fzf reports its width as FZF_PREVIEW_COLUMNS.
+  local width="${FZF_PREVIEW_COLUMNS:-}"
+  if [[ ! "$width" =~ ^[0-9]+$ ]] && type -t get_terminal_cols &>/dev/null; then
+    width=$(get_terminal_cols)
+  fi
+  [[ "$width" =~ ^[0-9]+$ && "$width" -gt 0 ]] || width=80
+
+  # fold -s breaks after the space, so each broken line keeps it at its end.
+  fold -s -w "$width" <<<"$description" | sed 's/[[:space:]]*$//'
+
   if [[ "$format" == "full" ]]; then
-    echo "$description"
     [[ -n "$known_for" ]] && echo "  Known for: $known_for"
     [[ -n "$creator" ]] && echo "  Creator: $creator"
     [[ -n "$year" ]] && echo "  Year: $year"
     [[ -n "$url" ]] && echo "  URL: $url"
   else
-    echo "$description"
     [[ -n "$known_for" ]] && echo "Known for: $known_for"
     [[ -n "$creator" ]] && echo "Creator: $creator ($year)"
   fi
