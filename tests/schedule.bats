@@ -112,3 +112,24 @@ loginctl() {
     '(keys | sort) == ($schema[0].required | sort)' <<<"$output" >/dev/null \
     || fail "printed keys differ from the schema's required keys: $output"
 }
+
+@test "schedule status exits 3 for a timer that is on but stopped or records no check, and 0 once it checks" {
+  detect_platform() { echo archlinux; }
+  TIMER_STATE=active
+  systemctl() { [[ "$*" == *is-active* ]] && echo "$TIMER_STATE"; }
+  local timer
+  timer="$XDG_CONFIG_HOME/systemd/user/$FONT_SCHEDULE_UNIT.timer"
+  mkdir -p "$(dirname "$timer")" "$(dirname "$FONT_SCHEDULE_STATE_FILE")"
+  touch -d "2026-01-01T00:00:00Z" "$timer"
+  printf '{"ts":"2026-01-01T07:05:00Z","outcome":"waiting","detail":"next change due"}\n' >"$FONT_SCHEDULE_STATE_FILE"
+  run schedule_status
+  assert_failure 3
+
+  printf '{"ts":"%s","outcome":"waiting","detail":"next change due"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$FONT_SCHEDULE_STATE_FILE"
+  run schedule_status
+  assert_success
+
+  TIMER_STATE=inactive
+  run schedule_status
+  assert_failure 3
+}

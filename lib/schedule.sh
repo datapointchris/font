@@ -562,7 +562,9 @@ schedule_status() {
     return 0
   fi
 
-  local on=false
+  # A timer that is on but not running needs a person to start it, so status
+  # exits 3, the check verbs' code for an issue, once the whole report is out.
+  local on=false stopped=false
   schedule_is_on && on=true
   if [[ "$on" == true ]]; then
     local timer_state
@@ -571,6 +573,7 @@ schedule_status() {
     else
       echo "Status: On ✗ ($timer_state)"
       echo "  Start it again with: font schedule on"
+      stopped=true
     fi
   else
     echo "Status: Off"
@@ -624,11 +627,15 @@ schedule_status() {
     quiet=$((now - last_seen))
     if [[ "$quiet" -gt "$window" ]]; then
       _schedule_explain_quiet "$quiet" "$((now - window))"
+      stopped=true
     fi
   fi
 
   if [[ "$on" == false ]]; then
     echo ""
     echo "Turn it on with: font schedule on"
+  fi
+  if [[ "$stopped" == true ]]; then
+    return 3
   fi
 }

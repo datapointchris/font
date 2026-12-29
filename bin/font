@@ -277,6 +277,12 @@ How it decides:
   no keystroke in any of your WSL terminals for $idle_minutes minutes, or none open.
   WSL stops an idle distro, and the timer with it, once its last terminal
   closes.
+
+Exit codes for schedule status:
+  0  Nothing needs attention, including a timer that is off
+  2  Usage error
+  3  The timer is on but not running, or records no recent check
+  With --json it exits 0 and the on and last_check fields carry the answer.
 EOF
 }
 
