@@ -666,8 +666,11 @@ unreject_font_interactive() {
   fi
 
   # Preview: the same details `font info` shows, then the rejection itself,
-  # which only this picker has a use for.
-  local preview_script="/tmp/font-unreject-preview-$$.sh"
+  # which only this picker has a use for. The script sits in a 0700 directory
+  # this run made, so no other user can plant a file at its path first.
+  local preview_dir preview_script
+  preview_dir=$(mktemp -d)
+  preview_script="$preview_dir/preview.sh"
   cat >"$preview_script" <<'PREVIEW_EOF'
 #!/bin/bash
 font="$1"
@@ -701,8 +704,7 @@ PREVIEW_EOF
     --preview="$preview_script {} '$FONT_APP_DIR'" \
     --preview-window=right:60%)
 
-  # Cleanup
-  rm -f "$preview_script"
+  rm -rf "$preview_dir"
 
   if [[ -n "$selected" ]]; then
     unreject_font_cmd "$selected"
@@ -970,7 +972,11 @@ show_font_info() {
 
   sync_before_read
 
-  local preview_script="/tmp/font-info-preview-$$.sh"
+  # The preview script sits in a 0700 directory this run made, so no other
+  # user can plant a file at its path first.
+  local preview_dir preview_script
+  preview_dir=$(mktemp -d)
+  preview_script="$preview_dir/preview.sh"
   cat >"$preview_script" <<PREVIEW_EOF
 #!/bin/bash
 source "$FONT_APP_DIR/lib/terminal.sh"
@@ -987,7 +993,7 @@ PREVIEW_EOF
     --preview="$preview_script {}" \
     --preview-window=right:70%)
 
-  rm -f "$preview_script"
+  rm -rf "$preview_dir"
 
   if [[ -n "$selected" ]]; then
     display_font_details "$selected" "full"
@@ -1050,8 +1056,12 @@ change_font() {
   # Pull latest history before showing picker
   sync_before_read
 
-  # Preview script shows each font's stats and info in the fzf window
-  local preview_script="/tmp/font-change-preview-$$.sh"
+  # Preview script shows each font's stats and info in the fzf window. It sits
+  # in a 0700 directory this run made, so no other user can plant a file at
+  # its path first.
+  local preview_dir preview_script
+  preview_dir=$(mktemp -d)
+  preview_script="$preview_dir/preview.sh"
   cat >"$preview_script" <<PREVIEW_EOF
 #!/bin/bash
 source "$FONT_APP_DIR/lib/terminal.sh"
@@ -1067,7 +1077,7 @@ PREVIEW_EOF
     --preview="$preview_script {}" \
     --preview-window=right:55%)
 
-  rm -f "$preview_script"
+  rm -rf "$preview_dir"
 
   if [[ -n "$selected" ]]; then
     apply_font_cmd "$selected"
