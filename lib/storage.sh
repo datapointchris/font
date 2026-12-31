@@ -29,21 +29,20 @@ FONT_HISTORY_FILE="$FONT_STATE_DIR/history.jsonl"
 # rewrites it, and on a machine with sync off it keeps them for good. get_history
 # and the sync merge read through this, so one font is not ranked, rejected or
 # merged as two.
-_JQ_NORMALIZE_FONT_NAMES='
+#
+# Each registry entry lists its old spellings under former_names, so the
+# registry is the one place a rename is written. The map is a JSON object,
+# which jq reads as a literal when spliced into a filter.
+_FONT_FORMER_NAMES=$(jq -c '
+  [to_entries[] | .key as $current | (.value.former_names // [])[] | {(.): $current}] | add // {}
+' "${FONT_REGISTRY_FILE:-$_STORAGE_APP_DIR/data/font-registry.json}")
+_JQ_NORMALIZE_FONT_NAMES="
   .font = (
-    if .font == "ComicMonoNF" then "Comic Mono Nerd Font"
-    elif .font == "ComicShannsMono Nerd Font" then "Comic Shanns Mono Nerd Font"
-    elif .font == "FiraCode Nerd Font" then "Fira Code Nerd Font"
-    elif .font == "JetBrainsMono Nerd Font" then "JetBrains Mono Nerd Font"
-    elif .font == "MesloLGM Nerd Font" then "Meslo LGM Nerd Font"
-    elif .font == "MonaspiceNe Nerd Font" then "Monaspice Ne Nerd Font"
-    elif .font == "RobotoMono Nerd Font" then "Roboto Mono Nerd Font"
-    elif .font == "SeriousShanns Nerd Font Mono" then "Serious Shanns Nerd Font"
-    elif .font == "Iosevka Term Slab" then "Iosevka Term Slab Nerd Font"
+    if (.font | type) == \"string\" then (${_FONT_FORMER_NAMES}[.font] // .font)
     else .font
     end
   )
-'
+"
 
 # Canonicalize .machine to a lowercased hostname so one physical machine reads as
 # one machine. Handles the legacy "platform-host" format (strip a known platform

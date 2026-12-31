@@ -90,7 +90,8 @@ font() {
 @test "a rejection filed under a font's old name holds under its registry name" {
   # History is never rewritten when a family is renamed, so every reader goes
   # through get_history, which maps the old spelling to the registry's.
-  use_fixture_font_registry "Fira Code Nerd Font"
+  export FONT_REGISTRY_FILE="$BATS_TEST_TMPDIR/font-registry.json"
+  jq -n '{"Fira Code Nerd Font": {managed: true, former_names: ["FiraCode Nerd Font"]}}' >"$FONT_REGISTRY_FILE"
   add_history_record "2025-01-01T00:00:00Z" "FiraCode Nerd Font" reject "too wide"
 
   run font list --status rejected
